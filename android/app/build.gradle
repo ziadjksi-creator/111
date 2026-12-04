@@ -10,6 +10,15 @@ apply plugin: 'com.android.application'
 android {
     namespace = "app.safha.reader"
     compileSdk = rootProject.ext.compileSdkVersion
+    // Fixed debug key (committed on purpose: debug-only) so every build updates over the previous one.
+    signingConfigs {
+        debug {
+            storeFile file('../../debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
     defaultConfig {
         applicationId "app.safha.reader"
         minSdkVersion rootProject.ext.minSdkVersion
