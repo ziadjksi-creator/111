@@ -2,6 +2,8 @@ import { updateUrl } from '../app-info';
 import { notesSince } from '../release-notes';
 import { showReleaseNotes } from './whats-new';
 import { progressPercent } from '../db/progress-repo';
+import { filterAndSort, type SortKey, type StatusFilter } from '../library/filter';
+import { formatDuration, type HistoryRepo } from '../db/history-repo';
 import type { Book, BooksRepo } from '../db/books-repo';
 import type { FilesApi } from '../files/plugin';
 import type { AddSummary, LibraryService } from '../library/library-service';
@@ -58,6 +60,9 @@ function confirmDialog(message: string, okLabel: string): Promise<boolean> {
 export class LibraryView {
   private books: Book[] = [];
   private busy = false;
+  private query = '';
+  private status: StatusFilter = 'all';
+  private sort: SortKey = 'recent';
   private toastTimer: number | undefined;
 
   constructor(
@@ -67,6 +72,7 @@ export class LibraryView {
     private readonly files: FilesApi,
     private readonly version: string,
     private readonly openBook: (book: Book) => Promise<void>,
+    private readonly history: HistoryRepo,
   ) {}
 
   async start(): Promise<void> {
@@ -115,20 +121,55 @@ export class LibraryView {
   }
 
   private render(): void {
-    const cards = this.books.map((b) => this.card(b)).join('');
     this.root.innerHTML = `
       <header><h1>صفحة</h1><small id="ver" style="cursor:pointer">v${esc(this.version)}</small><button class="link" id="update">تحديث التطبيق</button></header>
       <div class="actions">
         <button id="add-files" ${this.busy ? 'disabled' : ''}>＋ إضافة كتب</button>
         <button id="add-folder" ${this.busy ? 'disabled' : ''}>📁 إضافة مجلد</button>
       </div>
+      <div class="filters">
+        <input id="q" type="search" placeholder="🔎 ابحث في الأرشيف" value="${esc(this.query)}" />
+        <select id="st" aria-label="الحالة">
+          ${([['all', 'الكل'], ['reading', 'بقرأه'], ['unread', 'ما اتفتحش'], ['finished', 'خلصته']] as const).map(([v, l]) => `<option value="${v}" ${this.status === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+        <select id="so" aria-label="الترتيب">
+          ${([['recent', 'الأحدث قراءة'], ['added', 'الأحدث إضافة'], ['title', 'الاسم'], ['progress', 'التقدم']] as const).map(([v, l]) => `<option value="${v}" ${this.sort === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+        <button id="hist" class="link">🕘 السجل</button>
+      </div>
       <p id="progress" ${this.busy ? '' : 'hidden'}>جاري العمل…</p>
-      <section id="books">${cards || '<p class="empty">الأرشيف فاضي. اضغط "إضافة كتب" واختار PDF.</p>'}</section>`;
+      <section id="books"></section>`;
+    this.renderList();
+    const q = this.root.querySelector('#q') as HTMLInputElement;
+    q.addEventListener('input', () => {
+      this.query = q.value;
+      this.renderList();
+    });
+    (this.root.querySelector('#st') as HTMLSelectElement).addEventListener('change', (e) => {
+      this.status = (e.target as HTMLSelectElement).value as StatusFilter;
+      this.renderList();
+    });
+    (this.root.querySelector('#so') as HTMLSelectElement).addEventListener('change', (e) => {
+      this.sort = (e.target as HTMLSelectElement).value as SortKey;
+      this.renderList();
+    });
+    this.root.querySelector('#hist')?.addEventListener('click', () => void this.showHistory());
     this.root.querySelector('#add-files')?.addEventListener('click', () => this.onAddFiles());
     this.root.querySelector('#add-folder')?.addEventListener('click', () => this.onAddFolder());
     this.root.querySelector('#update')?.addEventListener('click', () => this.onUpdate());
     this.root.querySelector('#ver')?.addEventListener('click', () => showReleaseNotes(notesSince(null, this.version).slice(0, 3)));
-    this.root.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => {
+  }
+
+  private renderList(): void {
+    const list = this.root.querySelector('#books') as HTMLElement | null;
+    if (!list) return;
+    const shown = filterAndSort(this.books, { query: this.query, status: this.status, sort: this.sort });
+    list.innerHTML =
+      shown.map((b) => this.card(b)).join('') ||
+      (this.books.length === 0
+        ? '<p class="empty">الأرشيف فاضي. اضغط "إضافة كتب" واختار PDF.</p>'
+        : '<p class="empty">مفيش كتب مطابقة.</p>');
+    list.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => {
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
         const id = el.dataset.id as string;
@@ -137,6 +178,34 @@ export class LibraryView {
         else if (el.dataset.act === 'open') void this.onOpen(id);
       });
     });
+  }
+
+  private async showHistory(): Promise<void> {
+    const [items, totals] = await Promise.all([this.history.recent(100), this.history.totals()]);
+    const fmt = new Intl.DateTimeFormat(navigator.language || 'ar', { dateStyle: 'medium', timeStyle: 'short' });
+    const dlg = document.createElement('dialog');
+    dlg.className = 'toc';
+    dlg.innerHTML = `<h3>🕘 سجل القراءة</h3>
+      <p class="meta">${totals.sessions} جلسة · ${esc(formatDuration(totals.seconds))} · ${totals.books} كتاب</p>
+      <div class="toc-list">${
+        items.length
+          ? items
+              .map(
+                (h) =>
+                  `<div class="hrow"><b>${esc(h.title)}</b><small>${esc(fmt.format(new Date(h.openedAt)))} · صفحة ${h.startPage} ← ${h.endPage} · ${esc(formatDuration(h.activeSeconds))}</small></div>`,
+              )
+              .join('')
+          : '<p class="empty">لسه مفيش جلسات قراءة.</p>'
+      }</div><div class="row"><button data-close="1">إغلاق</button></div>`;
+    dlg.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).dataset?.close) {
+        dlg.close();
+        dlg.remove();
+      }
+    });
+    dlg.addEventListener('cancel', () => dlg.remove());
+    document.body.appendChild(dlg);
+    dlg.showModal();
   }
 
   private card(b: Book): string {

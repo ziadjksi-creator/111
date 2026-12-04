@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { APP_VERSION } from './app-info';
 import { BooksRepo } from './db/books-repo';
+import { HistoryRepo } from './db/history-repo';
 import { ProgressRepo } from './db/progress-repo';
 import { SettingsRepo } from './db/settings-repo';
 import { ReaderView } from './reader/reader-view';
@@ -34,7 +35,7 @@ async function boot(): Promise<void> {
   const library = new LibraryView(libraryRoot, repo, service, SafhaFiles, APP_VERSION, async (book) => {
     libraryRoot.hidden = true;
     await reader.open(book);
-  });
+  }, new HistoryRepo(db));
   await library.start();
   await maybeShowWhatsNew(settings, APP_VERSION, (await repo.listBooks()).length > 0);
 }

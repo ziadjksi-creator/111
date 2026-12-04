@@ -61,3 +61,8 @@ dialog.toc { width: min(92vw, 480px); max-height: 80vh; }
 .toc-list button { display: flex; justify-content: space-between; gap: 8px; text-align: start; background: none; border: 0; border-bottom: 1px solid rgba(128,128,128,.2); padding: 10px 8px; color: inherit; font: inherit; }
 .toc-list button.on { font-weight: 700; color: #4a90d9; }
 .toc-list small { opacity: .6; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; align-items: center; }
+.filters input[type=search] { flex: 1 1 100%; padding: 10px; border-radius: 10px; border: 1px solid rgba(128,128,128,.4); background: transparent; color: inherit; font: inherit; }
+.filters select { padding: 8px; border-radius: 8px; background: transparent; color: inherit; border: 1px solid rgba(128,128,128,.4); font: inherit; }
+.hrow { display: flex; flex-direction: column; gap: 2px; padding: 8px 4px; border-bottom: 1px solid rgba(128,128,128,.2); }
+.hrow small { opacity: .65; }
