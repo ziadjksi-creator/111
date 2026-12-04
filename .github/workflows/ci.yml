@@ -37,6 +37,8 @@ jobs:
           export PATH="$(dirname "$AAPT"):$PATH"
           bash scripts/check-permissions.sh android/app/build/outputs/apk/release/app-release-unsigned.apk
           bash scripts/check-permissions.sh android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Network gate - only the self-updater may use the network
+        run: bash scripts/check-network.sh
       - name: Signing gate - APK must be signed with the repo debug key
         run: |
           AAPT_DIR="$(dirname "$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)")"
@@ -52,10 +54,12 @@ jobs:
         if: github.event_name == 'push'
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/safha.apk
+          node scripts/make-version-json.mjs /tmp/safha.apk /tmp/version.json
           git config user.name github-actions; git config user.email actions@users.noreply.github.com
           git checkout --orphan safha-apk
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/safha.apk ./safha.apk
-          git add safha.apk
+          cp /tmp/version.json ./version.json
+          git add safha.apk version.json
           git commit -m "APK build ${GITHUB_SHA::7}"
           git push -f origin safha-apk

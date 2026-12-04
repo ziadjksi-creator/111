@@ -15,7 +15,7 @@ cd android && ./gradlew assembleDebug                             # APK في and
 
 ## فحص الخصوصية (لازم يطلع فاضي)
 ```
-aapt dump permissions android/app/build/outputs/apk/release/app-release-unsigned.apk | grep INTERNET
+bash scripts/check-permissions.sh android/app/build/outputs/apk/debug/app-debug.apk   # allowlist: INTERNET + REQUEST_INSTALL_PACKAGES only (self-updater)
 ```
 أو `npm run check:permissions -- <path-to-apk>`.
 

@@ -70,3 +70,5 @@ dialog.toc { width: min(92vw, 480px); max-height: 80vh; }
 .reader.paged-mode .bar { position: absolute; left: 0; right: 0; z-index: 6; opacity: .97; }
 .reader.paged-mode .bar.top { top: 0; }
 .reader.paged-mode .bar.bottom { bottom: 0; }
+.upd { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: rgba(74,144,217,.14); border: 1px solid rgba(74,144,217,.4); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.auto { display: block; font-size: 12px; opacity: .65; margin: 2px 0 6px; }

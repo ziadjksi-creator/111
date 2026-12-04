@@ -1,4 +1,5 @@
 import { updateUrl } from '../app-info';
+import type { UpdateService, UpdateState } from '../update/update-service';
 import { notesSince } from '../release-notes';
 import { showReleaseNotes } from './whats-new';
 import { progressPercent } from '../db/progress-repo';
@@ -73,9 +74,11 @@ export class LibraryView {
     private readonly version: string,
     private readonly openBook: (book: Book) => Promise<void>,
     private readonly history: HistoryRepo,
+    private readonly updates: UpdateService,
   ) {}
 
   async start(): Promise<void> {
+    this.updates.subscribe((st) => this.renderBanner(st));
     this.books = await this.repo.listBooks();
     this.render();
     // Re-check files in the background (deleted / permission revoked) without blocking the first paint.
@@ -123,6 +126,8 @@ export class LibraryView {
   private render(): void {
     this.root.innerHTML = `
       <header><h1>صفحة</h1><small id="ver" style="cursor:pointer">v${esc(this.version)}</small><button class="link" id="update">تحديث التطبيق</button></header>
+      <div id="upd" class="upd" hidden></div>
+      <label class="auto"><input type="checkbox" id="auto" /> تحديث تلقائي (بيفحص نسخة جديدة من GitHub كل كام ساعة)</label>
       <div class="actions">
         <button id="add-files" ${this.busy ? 'disabled' : ''}>＋ إضافة كتب</button>
         <button id="add-folder" ${this.busy ? 'disabled' : ''}>📁 إضافة مجلد</button>
@@ -156,7 +161,13 @@ export class LibraryView {
     this.root.querySelector('#hist')?.addEventListener('click', () => void this.showHistory());
     this.root.querySelector('#add-files')?.addEventListener('click', () => this.onAddFiles());
     this.root.querySelector('#add-folder')?.addEventListener('click', () => this.onAddFolder());
-    this.root.querySelector('#update')?.addEventListener('click', () => this.onUpdate());
+    this.root.querySelector('#update')?.addEventListener('click', () => void this.onUpdate());
+    const auto = this.root.querySelector('#auto') as HTMLInputElement | null;
+    if (auto) {
+      void this.updates.autoEnabled().then((on) => (auto.checked = on));
+      auto.addEventListener('change', () => void this.updates.setAuto(auto.checked));
+    }
+    this.renderBanner(this.updates.current);
     this.root.querySelector('#ver')?.addEventListener('click', () => showReleaseNotes(notesSince(null, this.version).slice(0, 3)));
   }
 
@@ -228,13 +239,52 @@ export class LibraryView {
     if (el) el.textContent = `جاري الإضافة… ${done} / ${total}`;
   }
 
+  /** Manual "update now": check, then (if newer) download and install without leaving the app. */
   private async onUpdate(): Promise<void> {
-    try {
-      await this.files.openExternal({ url: updateUrl() });
-      this.toast(`النسخة الحالية v${this.version}. هيتفتح المتصفح لتحميل آخر نسخة، افتح الملف بعد التحميل وثبّته فوق القديم.`);
-    } catch (e) {
-      this.toast(`تعذّر فتح رابط التحديث: ${e instanceof Error ? e.message : String(e)}`);
+    this.toast('بدوّر على نسخة جديدة…');
+    const newer = await this.updates.checkIfDue(true);
+    const st = this.updates.current;
+    if (st.phase === 'error') {
+      this.toast(st.error ?? 'تعذّر فحص التحديث');
+      if (!/مفيش نت/.test(st.error ?? '')) {
+        // not a connectivity problem: fall back to the browser download so the user is never stuck
+        await this.files.openExternal({ url: updateUrl() }).catch(() => undefined);
+      }
+      return;
     }
+    if (!newer) {
+      this.toast(`أنت على آخر نسخة (v${this.version})`);
+      return;
+    }
+    const info = st.info;
+    if (info) {
+      showReleaseNotes([{ version: info.version, notes: info.notes }]);
+    }
+    if (st.phase === 'downloading') await this.updates.download();
+  }
+
+  private renderBanner(st: UpdateState): void {
+    const el = this.root.querySelector('#upd') as HTMLElement | null;
+    if (!el) return;
+    const v = st.info ? `v${esc(st.info.version)}` : '';
+    const mb = (n?: number) => ((n ?? 0) / 1048576).toFixed(1);
+    let html = '';
+    if (st.phase === 'downloading' && st.info) {
+      const pct = st.total ? Math.min(100, Math.round(((st.done ?? 0) / st.total) * 100)) : 0;
+      html = `⬇ بنزّل التحديث ${v}… ${pct}% (${mb(st.done)} / ${mb(st.total)} MB)`;
+    } else if (st.phase === 'ready') {
+      html = `🆕 التحديث ${v} جاهز <button id="upd-install">تثبيت الآن</button>`;
+    } else if (st.phase === 'needs_permission') {
+      html = `لازم تسمح لـ«صفحة» بتثبيت التحديثات من الإعدادات اللي اتفتحت، وبعدين ارجع هنا <button id="upd-install">تثبيت</button>`;
+    } else if (st.phase === 'installing') {
+      html = 'بيتثبت التحديث… التطبيق هيتقفل ويتحدّث، افتحه تاني بعدها.';
+    } else if (st.phase === 'error' && st.info) {
+      html = `${esc(st.error ?? 'حصل خطأ')} <button id="upd-retry">إعادة المحاولة</button>`;
+    }
+    el.hidden = html === '';
+    el.innerHTML = html;
+    el.querySelector('#upd-install')?.addEventListener('click', () => void this.updates.install());
+    el.querySelector('#upd-retry')?.addEventListener('click', () => void this.updates.download());
   }
 
   private onAddFiles(): Promise<void> {

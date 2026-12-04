@@ -3,6 +3,8 @@ import { APP_VERSION } from './app-info';
 import { BooksRepo } from './db/books-repo';
 import { HistoryRepo } from './db/history-repo';
 import { ProgressRepo } from './db/progress-repo';
+import { SafhaUpdater } from './update/updater-api';
+import { UpdateService } from './update/update-service';
 import { SettingsRepo } from './db/settings-repo';
 import { ReaderView } from './reader/reader-view';
 import { openCapacitorDb } from './db/capacitor-db';
@@ -26,6 +28,7 @@ async function boot(): Promise<void> {
   const repo = new BooksRepo(db);
   const service = new LibraryService(repo, SafhaFiles);
   const settings = new SettingsRepo(db);
+  const updates = new UpdateService(SafhaUpdater, settings, APP_VERSION);
   const libraryRoot = document.createElement('div');
   root.replaceChildren(libraryRoot);
   const reader = new ReaderView(document.body, SafhaFiles, repo, settings, new ProgressRepo(db), () => {
@@ -35,8 +38,15 @@ async function boot(): Promise<void> {
   const library = new LibraryView(libraryRoot, repo, service, SafhaFiles, APP_VERSION, async (book) => {
     libraryRoot.hidden = true;
     await reader.open(book);
-  }, new HistoryRepo(db));
+  }, new HistoryRepo(db), updates);
   await library.start();
+  const autoUpdate = async (): Promise<void> => {
+    if (await updates.checkIfDue()) await updates.download(); // silent: failures only show up when the user asks
+  };
+  void autoUpdate();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void autoUpdate();
+  });
   await maybeShowWhatsNew(settings, APP_VERSION, (await repo.listBooks()).length > 0);
 }
 
