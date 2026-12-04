@@ -8,6 +8,8 @@ Versions are from `package-lock.json` at Batch 0. Licenses to be re-verified by 
 | @capacitor/core | 8.6.3 | MIT | https://github.com/ionic-team/capacitor |
 | @capacitor/android | 8.6.3 | MIT | https://github.com/ionic-team/capacitor |
 | @capacitor/cli (dev) | 8.6.3 | MIT | https://github.com/ionic-team/capacitor |
+| @capacitor-community/sqlite | 8.1.1 | MIT | https://github.com/capacitor-community/sqlite |
+| @types/node (dev) | 22.20.7 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | vite (dev) | 8.4.1 | MIT | https://github.com/vitejs/vite |
 | vitest (dev) | 5.1.2 | MIT | https://github.com/vitest-dev/vitest |
 | typescript (dev) | 6.0.3 | Apache-2.0 | https://github.com/microsoft/TypeScript |

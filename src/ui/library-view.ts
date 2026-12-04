@@ -1,0 +1,202 @@
+import type { Book, BooksRepo } from '../db/books-repo';
+import type { FilesApi } from '../files/plugin';
+import type { AddSummary, LibraryService } from '../library/library-service';
+
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+
+export function formatSize(bytes: number): string {
+  if (bytes <= 0) return '';
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1 ? `${mb.toFixed(mb >= 10 ? 0 : 1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+export function summaryText(s: AddSummary): string {
+  const parts: string[] = [];
+  if (s.added) parts.push(`اتضاف ${s.added}`);
+  if (s.existing) parts.push(`موجود قبل كده ${s.existing}`);
+  if (s.failed.length) parts.push(`فشل ${s.failed.length} (${s.failed[0].name}: ${s.failed[0].error})`);
+  if (s.notPersisted) parts.push(`⚠ ${s.notPersisted} ملف مش هيفضل متاح بعد الريستارت (المصدر مادّيش صلاحية دايمة)`);
+  return parts.join(' · ') || 'مفيش جديد';
+}
+
+function confirmDialog(message: string, okLabel: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.innerHTML = `<p>${esc(message)}</p><div class="row"><button data-v="0">إلغاء</button><button data-v="1" class="danger">${esc(okLabel)}</button></div>`;
+    dlg.addEventListener('click', (e) => {
+      const v = (e.target as HTMLElement).dataset?.v;
+      if (v === undefined) return;
+      dlg.close();
+      dlg.remove();
+      resolve(v === '1');
+    });
+    dlg.addEventListener('cancel', () => {
+      dlg.remove();
+      resolve(false);
+    });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+  });
+}
+
+export class LibraryView {
+  private books: Book[] = [];
+  private busy = false;
+  private toastTimer: number | undefined;
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly repo: BooksRepo,
+    private readonly service: LibraryService,
+    private readonly files: FilesApi,
+    private readonly version: string,
+  ) {}
+
+  async start(): Promise<void> {
+    this.books = await this.repo.listBooks();
+    this.render();
+    // Re-check files in the background (deleted / permission revoked) without blocking the first paint.
+    this.service
+      .refreshStatuses()
+      .then((b) => {
+        this.books = b;
+        this.render();
+      })
+      .catch((e) => this.toast(`فحص الملفات فشل: ${e instanceof Error ? e.message : e}`));
+  }
+
+  private toast(msg: string): void {
+    let el = document.getElementById('toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('show');
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => el?.classList.remove('show'), 6000);
+  }
+
+  private async reload(): Promise<void> {
+    this.books = await this.repo.listBooks();
+    this.render();
+  }
+
+  private async guarded(label: string, fn: () => Promise<void>): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.render();
+    try {
+      await fn();
+    } catch (e) {
+      this.toast(`${label}: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      this.busy = false;
+      await this.reload();
+    }
+  }
+
+  private render(): void {
+    const cards = this.books.map((b) => this.card(b)).join('');
+    this.root.innerHTML = `
+      <header><h1>صفحة</h1><small>v${esc(this.version)}</small></header>
+      <div class="actions">
+        <button id="add-files" ${this.busy ? 'disabled' : ''}>＋ إضافة كتب</button>
+        <button id="add-folder" ${this.busy ? 'disabled' : ''}>📁 إضافة مجلد</button>
+      </div>
+      <p id="progress" ${this.busy ? '' : 'hidden'}>جاري العمل…</p>
+      <section id="books">${cards || '<p class="empty">الأرشيف فاضي. اضغط "إضافة كتب" واختار PDF.</p>'}</section>`;
+    this.root.querySelector('#add-files')?.addEventListener('click', () => this.onAddFiles());
+    this.root.querySelector('#add-folder')?.addEventListener('click', () => this.onAddFolder());
+    this.root.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => {
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const id = el.dataset.id as string;
+        if (el.dataset.act === 'relink') void this.onRelink(id);
+        else if (el.dataset.act === 'remove') void this.onRemove(id);
+        else if (el.dataset.act === 'open') void this.onTestOpen(id);
+      });
+    });
+  }
+
+  private card(b: Book): string {
+    const status =
+      b.fileStatus === 'ok'
+        ? ''
+        : `<div class="warn">${b.fileStatus === 'missing' ? 'الملف مش موجود' : 'الصلاحية على الملف اتسحبت'}</div>
+           <button data-act="relink" data-id="${esc(b.id)}">حدد الملف تاني</button>`;
+    return `<article class="card ${b.fileStatus !== 'ok' ? 'bad' : ''}">
+      <div class="title" data-act="open" data-id="${esc(b.id)}">${esc(b.title)}</div>
+      <div class="meta">${esc(formatSize(b.sizeBytes))}</div>
+      ${status}
+      <button class="link" data-act="remove" data-id="${esc(b.id)}">حذف من الأرشيف</button>
+    </article>`;
+  }
+
+  private setProgress(done: number, total: number): void {
+    const el = this.root.querySelector('#progress');
+    if (el) el.textContent = `جاري الإضافة… ${done} / ${total}`;
+  }
+
+  private onAddFiles(): Promise<void> {
+    return this.guarded('إضافة الكتب فشلت', async () => {
+      const s = await this.service.pickAndAddFiles((d, t) => this.setProgress(d, t));
+      if (s) this.toast(summaryText(s));
+    });
+  }
+
+  private onAddFolder(): Promise<void> {
+    return this.guarded('إضافة المجلد فشلت', async () => {
+      const s = await this.service.pickAndImportFolder((d, t) => this.setProgress(d, t));
+      if (s) this.toast(summaryText(s));
+    });
+  }
+
+  private onRelink(id: string): Promise<void> {
+    return this.guarded('تحديد الملف فشل', async () => {
+      const file = await this.service.pickFileForRelink();
+      if (!file) return;
+      let r = await this.service.relink(id, file);
+      if (r === 'mismatch') {
+        const ok = await confirmDialog('الملف ده مختلف عن الكتاب الأصلي. تربطه بنفس الكتاب وتفضل محتفظ بالتقدم؟', 'اربطه');
+        if (!ok) return;
+        r = await this.service.relink(id, file, true);
+      }
+      if (r === 'duplicate') this.toast('الملف ده تابع لكتاب تاني في الأرشيف.');
+      else if (r === 'ok') this.toast('اتربط الملف وفضل التقدم زي ما هو.');
+    });
+  }
+
+  private async onRemove(id: string): Promise<void> {
+    const book = this.books.find((b) => b.id === id);
+    if (!book) return;
+    const ok = await confirmDialog(
+      `هتتشال "${book.title}" من الأرشيف بس (التقدم والملاحظات بتتمسح). الملف الأصلي على التليفون مش هيتمسح أبداً.`,
+      'احذف من الأرشيف',
+    );
+    if (!ok) return;
+    await this.guarded('الحذف فشل', async () => {
+      await this.service.remove(id);
+    });
+  }
+
+  /** Batch 1 stand-in for the reader: proves the saved URI still opens and the cache copy works. */
+  private onTestOpen(id: string): Promise<void> {
+    const book = this.books.find((b) => b.id === id);
+    if (!book) return Promise.resolve();
+    return this.guarded('فتح الملف فشل', async () => {
+      const t0 = performance.now();
+      try {
+        const r = await this.files.copyToCache({ uri: book.uri, key: book.id });
+        const ms = Math.round(performance.now() - t0);
+        this.toast(`اتفتح ✓ ${formatSize(r.size)} · ${ms}ms${r.cached ? ' (من الكاش)' : ''}`);
+      } catch (e) {
+        const status = (await this.files.checkAccess({ uri: book.uri })).status;
+        await this.repo.setFileStatus(book.id, status);
+        throw new Error(status === 'ok' ? String(e) : status === 'missing' ? 'الملف مش موجود' : 'الصلاحية اتسحبت', { cause: e });
+      }
+    });
+  }
+}
