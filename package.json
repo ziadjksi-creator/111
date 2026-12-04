@@ -1,7 +1,7 @@
 {
   "name": "safha-reader",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "scripts": {
     "dev": "npm run assets && vite",
@@ -13,7 +13,8 @@
     "check:permissions": "bash scripts/check-permissions.sh",
     "assets": "node scripts/copy-pdfjs-assets.mjs",
     "test:e2e": "python3 e2e/make_pdfs.py /tmp/harness-dist/books && python3 e2e/reader_test.py",
-    "e2e:build": "vite build -c vite.harness.config.ts && mkdir -p /tmp/harness-dist/books"
+    "e2e:build": "vite build -c vite.harness.config.ts && mkdir -p /tmp/harness-dist/books",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",

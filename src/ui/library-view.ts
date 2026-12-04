@@ -1,4 +1,6 @@
 import { updateUrl } from '../app-info';
+import { notesSince } from '../release-notes';
+import { showReleaseNotes } from './whats-new';
 import type { Book, BooksRepo } from '../db/books-repo';
 import type { FilesApi } from '../files/plugin';
 import type { AddSummary, LibraryService } from '../library/library-service';
@@ -103,7 +105,7 @@ export class LibraryView {
   private render(): void {
     const cards = this.books.map((b) => this.card(b)).join('');
     this.root.innerHTML = `
-      <header><h1>صفحة</h1><small>v${esc(this.version)}</small><button class="link" id="update">تحديث التطبيق</button></header>
+      <header><h1>صفحة</h1><small id="ver" style="cursor:pointer">v${esc(this.version)}</small><button class="link" id="update">تحديث التطبيق</button></header>
       <div class="actions">
         <button id="add-files" ${this.busy ? 'disabled' : ''}>＋ إضافة كتب</button>
         <button id="add-folder" ${this.busy ? 'disabled' : ''}>📁 إضافة مجلد</button>
@@ -113,6 +115,7 @@ export class LibraryView {
     this.root.querySelector('#add-files')?.addEventListener('click', () => this.onAddFiles());
     this.root.querySelector('#add-folder')?.addEventListener('click', () => this.onAddFolder());
     this.root.querySelector('#update')?.addEventListener('click', () => this.onUpdate());
+    this.root.querySelector('#ver')?.addEventListener('click', () => showReleaseNotes(notesSince(null, this.version).slice(0, 3)));
     this.root.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => {
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();

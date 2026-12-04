@@ -8,6 +8,7 @@ import { runMigrations } from './db/migrator';
 import { SafhaFiles } from './files/plugin';
 import { LibraryService } from './library/library-service';
 import { LibraryView } from './ui/library-view';
+import { maybeShowWhatsNew } from './ui/whats-new';
 import './style.css';
 
 const root = document.getElementById('app') as HTMLElement;
@@ -34,6 +35,7 @@ async function boot(): Promise<void> {
     await reader.open(book);
   });
   await library.start();
+  await maybeShowWhatsNew(settings, APP_VERSION, (await repo.listBooks()).length > 0);
 }
 
 boot().catch((e) => {
