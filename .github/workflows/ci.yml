@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,6 +26,8 @@ jobs:
       - run: npm run build
       - name: Sync web assets into Android project
         run: npx cap sync android
+      - name: Use the fixed debug signing key (every APK updates over the previous one)
+        run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
       - name: Build debug + release APKs
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug assembleRelease
@@ -37,3 +41,14 @@ jobs:
         with:
           name: safha-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK to apk branch (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/safha.apk
+          git config user.name github-actions; git config user.email actions@users.noreply.github.com
+          git checkout --orphan apk
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/safha.apk ./safha.apk
+          git add safha.apk
+          git commit -m "APK build ${GITHUB_SHA::7}"
+          git push -f origin apk

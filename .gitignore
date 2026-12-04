@@ -16,3 +16,4 @@ android/app/src/main/res/xml/config.xml
 *.keystore
 *.jks
 keystore.properties
+!debug.keystore
