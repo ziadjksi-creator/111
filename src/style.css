@@ -53,3 +53,11 @@ pre { white-space: pre-wrap; background: #8881; padding: 8px; border-radius: 8px
 .wn { max-height: 55vh; overflow: auto; }
 .wn h4 { margin: 10px 0 4px; }
 .wn ul { margin: 0; padding-inline-start: 20px; }
+.pbar { height: 4px; background: rgba(128,128,128,.25); border-radius: 2px; margin: 6px 0 2px; overflow: hidden; }
+.pbar > div { height: 100%; background: #4a90d9; }
+.r-toast { position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff; padding: 8px 14px; border-radius: 16px; font-size: 14px; z-index: 5; pointer-events: none; }
+dialog.toc { width: min(92vw, 480px); max-height: 80vh; }
+.toc-list { max-height: 55vh; overflow: auto; display: flex; flex-direction: column; }
+.toc-list button { display: flex; justify-content: space-between; gap: 8px; text-align: start; background: none; border: 0; border-bottom: 1px solid rgba(128,128,128,.2); padding: 10px 8px; color: inherit; font: inherit; }
+.toc-list button.on { font-weight: 700; color: #4a90d9; }
+.toc-list small { opacity: .6; }

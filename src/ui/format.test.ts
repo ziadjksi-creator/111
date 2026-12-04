@@ -13,3 +13,13 @@ describe('ui formatting', () => {
     expect(summaryText({ added: 0, existing: 0, notPersisted: 0, failed: [] })).toBe('مفيش جديد');
   });
 });
+
+import { progressLine } from './library-view';
+
+describe('progressLine', () => {
+  const base = { furthestPage: 0, lastPage: 1, totalPages: 200, finishedDate: null, lastOpenedAt: null };
+  it('never opened', () => expect(progressLine(base)).toBe('لسه ما اتفتحش'));
+  it('in progress uses furthest page for percent', () =>
+    expect(progressLine({ ...base, lastOpenedAt: 5, lastPage: 20, furthestPage: 100 })).toBe('وقفت عند صفحة 20 من 200 · 50%'));
+  it('finished', () => expect(progressLine({ ...base, lastOpenedAt: 5, finishedDate: 9 })).toBe('خلصته ✓'));
+});

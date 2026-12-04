@@ -1,6 +1,7 @@
 import { updateUrl } from '../app-info';
 import { notesSince } from '../release-notes';
 import { showReleaseNotes } from './whats-new';
+import { progressPercent } from '../db/progress-repo';
 import type { Book, BooksRepo } from '../db/books-repo';
 import type { FilesApi } from '../files/plugin';
 import type { AddSummary, LibraryService } from '../library/library-service';
@@ -21,6 +22,17 @@ export function summaryText(s: AddSummary): string {
   if (s.failed.length) parts.push(`فشل ${s.failed.length} (${s.failed[0].name}: ${s.failed[0].error})`);
   if (s.notPersisted) parts.push(`⚠ ${s.notPersisted} ملف مش هيفضل متاح بعد الريستارت (المصدر مادّيش صلاحية دايمة)`);
   return parts.join(' · ') || 'مفيش جديد';
+}
+
+export function progressLine(b: Pick<Book, 'furthestPage' | 'lastPage' | 'totalPages' | 'finishedDate' | 'lastOpenedAt'>): string {
+  if (b.lastOpenedAt === null) return 'لسه ما اتفتحش';
+  if (b.finishedDate !== null) return 'خلصته ✓';
+  return `وقفت عند صفحة ${b.lastPage}${b.totalPages > 0 ? ` من ${b.totalPages}` : ''} · ${progressPercent(b.furthestPage, b.totalPages)}%`;
+}
+
+function progressBar(b: Book): string {
+  const pct = progressPercent(b.furthestPage, b.totalPages);
+  return `<div class="pbar"><div style="width:${pct}%"></div></div><div class="meta">${esc(progressLine(b))}</div>`;
 }
 
 function confirmDialog(message: string, okLabel: string): Promise<boolean> {
@@ -136,6 +148,7 @@ export class LibraryView {
     return `<article class="card ${b.fileStatus !== 'ok' ? 'bad' : ''}">
       <div class="title" data-act="open" data-id="${esc(b.id)}">${esc(b.title)}</div>
       <div class="meta">${esc([formatSize(b.sizeBytes), b.totalPages > 0 ? `${b.totalPages} صفحة` : ''].filter(Boolean).join(' · '))}</div>
+      ${progressBar(b)}
       ${status}
       <button class="link" data-act="remove" data-id="${esc(b.id)}">حذف من الأرشيف</button>
     </article>`;

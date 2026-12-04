@@ -1,8 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import type { Book, BooksRepo } from '../db/books-repo';
+import type { ProgressRepo, SessionHandle } from '../db/progress-repo';
 import type { SettingsRepo } from '../db/settings-repo';
 import type { FilesApi } from '../files/plugin';
-import { PdfReader, type PageFilter, type ViewMode } from './pdf-reader';
+import { PdfReader, type PageFilter, type TocEntry, type ViewMode } from './pdf-reader';
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
@@ -19,6 +20,16 @@ export class ReaderView {
   private jumpBackPage: number | null = null;
   private jumpBackTimer = 0;
   private closing = false;
+  private book: Book | null = null;
+  private toc: TocEntry[] = [];
+  private session: SessionHandle | null = null;
+  private saveTimer = 0;
+  private tickTimer = 0;
+  private activeSeconds = 0;
+  private dirty = false;
+  private readonly onVisibility = () => {
+    if (document.hidden) void this.saveNow();
+  };
   private readonly onPop = () => void this.close(false);
 
   constructor(
@@ -26,16 +37,19 @@ export class ReaderView {
     private readonly files: FilesApi,
     private readonly repo: BooksRepo,
     private readonly settings: SettingsRepo,
+    private readonly progress: ProgressRepo,
     private readonly onClosed: () => void,
   ) {}
 
   async open(book: Book): Promise<void> {
+    this.book = book;
     const root = document.createElement('div');
     root.className = 'reader';
     root.innerHTML = `
       <div class="bar top">
         <button id="r-close" aria-label="رجوع">→</button>
         <div class="r-title">${esc(book.title)}</div>
+        <button id="r-toc" aria-label="الفهرس">☰</button>
         <button id="r-mode" aria-label="وضع العرض">⇅</button>
         <button id="r-zout" aria-label="تصغير">−</button>
         <button id="r-zin" aria-label="تكبير">+</button>
@@ -74,6 +88,7 @@ export class ReaderView {
       this.syncModeButton();
       this.bindReader(reader, root);
       reader.resetStats();
+      await this.startReading(book, reader, root);
       console.info(`reader ready in ${Math.round(performance.now() - t0)}ms (${reader.numPages} pages)`);
     } catch (e) {
       const name = (e as { name?: string }).name ?? '';
@@ -88,9 +103,97 @@ export class ReaderView {
     }
   }
 
+  /** Restores the saved position, opens a session and wires auto-save. */
+  private async startReading(book: Book, reader: PdfReader, root: HTMLElement): Promise<void> {
+    const saved = await this.progress.load(book.id);
+    if (saved) {
+      reader.restore(saved);
+      this.toast(`كملت من صفحة ${Math.min(saved.page, reader.numPages)}`);
+    }
+    const now = Date.now();
+    this.session = await this.progress.startSession(book.id, reader.page, now);
+    await this.progress.save(book.id, reader.position(), reader.numPages, now); // sets start_date / last_opened_at
+    reader.onMove = () => this.markDirty();
+    document.addEventListener('visibilitychange', this.onVisibility);
+    this.tickTimer = window.setInterval(() => {
+      if (!document.hidden) this.activeSeconds += 5;
+      if (this.dirty) void this.saveNow();
+    }, 5000);
+    void reader.getToc().then((t) => {
+      this.toc = t;
+      const btn = root.querySelector('#r-toc') as HTMLButtonElement | null;
+      if (btn) btn.hidden = t.length === 0;
+    });
+  }
+
+  private markDirty(): void {
+    this.dirty = true;
+    window.clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => void this.saveNow(), 1500);
+  }
+
+  private async saveNow(): Promise<void> {
+    window.clearTimeout(this.saveTimer);
+    if (!this.reader || !this.book || !this.dirty) return;
+    this.dirty = false;
+    const pos = this.reader.position();
+    const now = Date.now();
+    try {
+      await this.progress.save(this.book.id, pos, this.reader.numPages, now);
+      if (this.session) await this.progress.updateSession(this.session.id, pos.page, this.activeSeconds, now);
+    } catch (e) {
+      this.dirty = true;
+      console.warn('progress save failed', e);
+    }
+  }
+
+  private toast(text: string): void {
+    const el = document.createElement('div');
+    el.className = 'r-toast';
+    el.textContent = text;
+    this.root?.appendChild(el);
+    window.setTimeout(() => el.remove(), 2500);
+  }
+
+  private showToc(): void {
+    if (!this.reader || this.toc.length === 0) return;
+    const cur = this.reader.page;
+    let active = -1;
+    this.toc.forEach((t, i) => {
+      if (t.page <= cur) active = i;
+    });
+    const dlg = document.createElement('dialog');
+    dlg.className = 'toc';
+    dlg.innerHTML = `<h3>الفهرس</h3><div class="toc-list">${this.toc
+      .map(
+        (t, i) =>
+          `<button data-i="${i}" class="${i === active ? 'on' : ''}" style="padding-inline-start:${8 + t.depth * 16}px"><span>${esc(t.title)}</span><small>${t.page}</small></button>`,
+      )
+      .join('')}</div><div class="row"><button data-close="1">إغلاق</button></div>`;
+    dlg.addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
+      if (!el) return;
+      if (el.dataset.close) {
+        dlg.close();
+        dlg.remove();
+      } else if (el.dataset.i !== undefined) {
+        const entry = this.toc[Number(el.dataset.i)];
+        dlg.close();
+        dlg.remove();
+        this.jumpTo(entry.page);
+      }
+    });
+    dlg.addEventListener('cancel', () => dlg.remove());
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    (dlg.querySelector('.on') as HTMLElement | null)?.scrollIntoView({ block: 'center' });
+  }
+
   private bindStatic(root: HTMLElement): void {
     const q = <T extends HTMLElement>(id: string) => root.querySelector(`#${id}`) as T;
     q('r-close').addEventListener('click', () => void this.close(true));
+    q('r-toc').hidden = true;
+    q('r-toc').addEventListener('click', () => this.showToc());
     q('r-mode').addEventListener('click', async () => {
       if (!this.reader) return;
       const next: ViewMode = this.reader.viewMode === 'continuous' ? 'paged' : 'continuous';
@@ -235,6 +338,13 @@ export class ReaderView {
     window.removeEventListener('popstate', this.onPop);
     window.clearInterval(this.statsTimer);
     window.clearTimeout(this.jumpBackTimer);
+    window.clearInterval(this.tickTimer);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    if (this.reader && this.book) {
+      this.dirty = true;
+      await this.saveNow();
+      if (this.session) await this.progress.updateSession(this.session.id, this.reader.page, this.activeSeconds, Date.now(), true).catch(() => undefined);
+    }
     if (this.immersive) await this.setImmersive(false);
     if (fromButton && history.state?.reader) history.back(); // pops our entry; our popstate listener is already removed
     await this.reader?.destroy();

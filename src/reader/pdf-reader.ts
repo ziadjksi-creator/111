@@ -15,6 +15,18 @@ export type ViewMode = 'continuous' | 'paged';
 export type PageFilter = 'none' | 'dark' | 'sepia';
 export type TapRegion = 'left' | 'center' | 'right';
 
+export interface TocEntry {
+  title: string;
+  page: number;
+  depth: number;
+}
+
+interface PdfOutlineItem {
+  title: string;
+  dest: unknown;
+  items?: PdfOutlineItem[];
+}
+
 export interface ReaderStats {
   fps: number;
   worstFrameMs: number;
@@ -45,6 +57,7 @@ function assetUrl(rel: string): string {
  * everything else is released so memory stays flat on 1000-page books.
  */
 export class PdfReader {
+  onMove: (() => void) | null = null;
   onPageChange: ((page: number) => void) | null = null;
   onTap: ((region: TapRegion) => void) | null = null;
   onZoomChange: ((zoom: number) => void) | null = null;
@@ -183,6 +196,55 @@ export class PdfReader {
     this.setZoom(1);
   }
 
+  /** Current position in layout-independent terms: page, fraction of that page scrolled, zoom. */
+  position(): { page: number; offset: number; zoom: number } {
+    const i = this.current;
+    const h = this.heights[i] || 1;
+    const top = this.mode === 'paged' ? this.tops[i] : this.tops[i] - PAGE_GAP;
+    const offset = Math.min(1, Math.max(0, (this.scroller.scrollTop - top) / h));
+    return { page: i + 1, offset, zoom: this.zoom };
+  }
+
+  /** Restores a saved position (zoom first, then page, then the fractional offset inside the page). */
+  restore(p: { page: number; offset: number; zoom: number }): void {
+    if (this.mode === 'continuous' && p.zoom && p.zoom !== this.zoom) this.setZoom(p.zoom);
+    this.goTo(p.page);
+    if (this.mode === 'continuous' && p.offset > 0) {
+      const i = Math.min(this.pdf.numPages, Math.max(1, Math.round(p.page))) - 1;
+      this.scroller.scrollTop = Math.max(0, this.tops[i] - PAGE_GAP + p.offset * this.heights[i]);
+      this.scheduleUpdate();
+    }
+  }
+
+  /** Table of contents as a flat list with resolved 1-based page numbers (unresolvable entries are dropped). */
+  async getToc(): Promise<TocEntry[]> {
+    const outline = await this.pdf.getOutline();
+    if (!outline) return [];
+    const out: TocEntry[] = [];
+    const walk = async (items: PdfOutlineItem[], depth: number): Promise<void> => {
+      for (const it of items) {
+        const page = await this.resolveDestPage(it.dest);
+        if (page !== null) out.push({ title: (it.title || '').trim() || '—', page, depth });
+        if (it.items?.length) await walk(it.items, depth + 1);
+      }
+    };
+    await walk(outline as PdfOutlineItem[], 0);
+    return out;
+  }
+
+  private async resolveDestPage(dest: unknown): Promise<number | null> {
+    try {
+      const explicit = typeof dest === 'string' ? await this.pdf.getDestination(dest) : (dest as unknown[] | null);
+      if (!explicit || explicit.length === 0) return null;
+      const ref = explicit[0];
+      if (typeof ref === 'number') return ref + 1 >= 1 && ref < this.pdf.numPages ? ref + 1 : null;
+      const idx = await this.pdf.getPageIndex(ref as Parameters<PDFDocumentProxy['getPageIndex']>[0]);
+      return idx + 1;
+    } catch {
+      return null;
+    }
+  }
+
   stats(): ReaderStats {
     const now = performance.now();
     const recent = this.frameTimes.filter((t) => now - t < 1000);
@@ -313,6 +375,7 @@ export class PdfReader {
       this.current = cur;
       this.onPageChange?.(cur + 1);
     }
+    this.onMove?.();
     const wanted: number[] = [];
     for (let i = first; i <= last; i++) wanted.push(i);
     wanted.sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur));

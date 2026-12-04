@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { APP_VERSION } from './app-info';
 import { BooksRepo } from './db/books-repo';
+import { ProgressRepo } from './db/progress-repo';
 import { SettingsRepo } from './db/settings-repo';
 import { ReaderView } from './reader/reader-view';
 import { openCapacitorDb } from './db/capacitor-db';
@@ -26,7 +27,7 @@ async function boot(): Promise<void> {
   const settings = new SettingsRepo(db);
   const libraryRoot = document.createElement('div');
   root.replaceChildren(libraryRoot);
-  const reader = new ReaderView(document.body, SafhaFiles, repo, settings, () => {
+  const reader = new ReaderView(document.body, SafhaFiles, repo, settings, new ProgressRepo(db), () => {
     libraryRoot.hidden = false;
     void library.refresh();
   });
