@@ -1,0 +1,246 @@
+import { Capacitor } from '@capacitor/core';
+import type { Book, BooksRepo } from '../db/books-repo';
+import type { SettingsRepo } from '../db/settings-repo';
+import type { FilesApi } from '../files/plugin';
+import { PdfReader, type PageFilter, type ViewMode } from './pdf-reader';
+
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+
+const FILTERS: PageFilter[] = ['none', 'dark', 'sepia'];
+const FILTER_LABEL: Record<PageFilter, string> = { none: '☀', dark: '🌙', sepia: '📜' };
+
+/** Full-screen reader: toolbars, page slider, jump-back, filters, immersive mode, perf overlay. */
+export class ReaderView {
+  private reader: PdfReader | null = null;
+  private root: HTMLElement | null = null;
+  private immersive = false;
+  private statsTimer = 0;
+  private jumpBackPage: number | null = null;
+  private jumpBackTimer = 0;
+  private closing = false;
+  private readonly onPop = () => void this.close(false);
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly files: FilesApi,
+    private readonly repo: BooksRepo,
+    private readonly settings: SettingsRepo,
+    private readonly onClosed: () => void,
+  ) {}
+
+  async open(book: Book): Promise<void> {
+    const root = document.createElement('div');
+    root.className = 'reader';
+    root.innerHTML = `
+      <div class="bar top">
+        <button id="r-close" aria-label="رجوع">→</button>
+        <div class="r-title">${esc(book.title)}</div>
+        <button id="r-mode" aria-label="وضع العرض">⇅</button>
+        <button id="r-zout" aria-label="تصغير">−</button>
+        <button id="r-zin" aria-label="تكبير">+</button>
+        <button id="r-fit" aria-label="عرض الصفحة">⤢</button>
+        <button id="r-filter" aria-label="لون الصفحة">☀</button>
+        <button id="r-full" aria-label="ملء الشاشة">⛶</button>
+        <button id="r-stats" aria-label="إحصائيات">📊</button>
+      </div>
+      <div class="r-body"><div class="r-scroller" id="r-scroller"></div><div class="r-msg" id="r-msg">جاري التحميل…</div></div>
+      <button id="r-back" class="r-back" hidden></button>
+      <pre id="r-statsbox" dir="ltr" hidden></pre>
+      <div class="bar bottom">
+        <input id="r-slider" type="range" min="1" max="1" value="1" />
+        <button id="r-page" class="r-page">1 / 1</button>
+      </div>`;
+    this.host.appendChild(root);
+    this.root = root;
+    history.pushState({ reader: true }, '');
+    window.addEventListener('popstate', this.onPop);
+    this.bindStatic(root);
+
+    const msg = root.querySelector('#r-msg') as HTMLElement;
+    try {
+      const t0 = performance.now();
+      const copy = await this.files.copyToCache({ uri: book.uri, key: book.id });
+      const url = Capacitor.convertFileSrc(copy.path);
+      const scroller = root.querySelector('#r-scroller') as HTMLElement;
+      const reader = await PdfReader.open(scroller, url);
+      this.reader = reader;
+      msg.hidden = true;
+      await this.repo.setTotalPages(book.id, reader.numPages);
+      const filter = (await this.settings.get('reader.filter', 'none')) as PageFilter;
+      const mode = (await this.settings.get('reader.mode', 'continuous')) as ViewMode;
+      this.applyFilter(FILTERS.includes(filter) ? filter : 'none');
+      if (mode === 'paged') reader.setMode('paged');
+      this.syncModeButton();
+      this.bindReader(reader, root);
+      reader.resetStats();
+      console.info(`reader ready in ${Math.round(performance.now() - t0)}ms (${reader.numPages} pages)`);
+    } catch (e) {
+      const name = (e as { name?: string }).name ?? '';
+      const text =
+        name === 'PasswordException'
+          ? 'الملف محمي بكلمة سر (مش مدعوم لسه).'
+          : name === 'InvalidPDFException'
+            ? 'الملف ده مش PDF سليم.'
+            : `مقدرتش أفتح الملف: ${e instanceof Error ? e.message : String(e)}`;
+      msg.textContent = text;
+      msg.classList.add('err');
+    }
+  }
+
+  private bindStatic(root: HTMLElement): void {
+    const q = <T extends HTMLElement>(id: string) => root.querySelector(`#${id}`) as T;
+    q('r-close').addEventListener('click', () => void this.close(true));
+    q('r-mode').addEventListener('click', async () => {
+      if (!this.reader) return;
+      const next: ViewMode = this.reader.viewMode === 'continuous' ? 'paged' : 'continuous';
+      this.reader.setMode(next);
+      this.syncModeButton();
+      await this.settings.set('reader.mode', next);
+    });
+    q('r-zin').addEventListener('click', () => this.reader?.setZoom(this.reader.zoomLevel * 1.25));
+    q('r-zout').addEventListener('click', () => this.reader?.setZoom(this.reader.zoomLevel / 1.25));
+    q('r-fit').addEventListener('click', () => this.reader?.fitWidth());
+    q('r-filter').addEventListener('click', async () => {
+      const cur = (q('r-scroller').dataset.filter as PageFilter | undefined) ?? 'none';
+      const next = FILTERS[(FILTERS.indexOf(cur) + 1) % FILTERS.length];
+      this.applyFilter(next);
+      await this.settings.set('reader.filter', next);
+    });
+    q('r-full').addEventListener('click', () => void this.setImmersive(!this.immersive));
+    q('r-stats').addEventListener('click', () => this.toggleStats());
+    q('r-back').addEventListener('click', () => {
+      if (this.jumpBackPage !== null) this.reader?.goTo(this.jumpBackPage);
+      this.hideJumpBack();
+    });
+  }
+
+  private bindReader(reader: PdfReader, root: HTMLElement): void {
+    const q = <T extends HTMLElement>(id: string) => root.querySelector(`#${id}`) as T;
+    const slider = q<HTMLInputElement>('r-slider');
+    const label = q('r-page');
+    const n = reader.numPages;
+    slider.max = String(n);
+    const show = (p: number) => {
+      label.textContent = `${p} / ${n}`;
+    };
+    show(reader.page);
+    reader.onPageChange = (p) => {
+      slider.value = String(p);
+      show(p);
+    };
+    slider.addEventListener('input', () => show(Number(slider.value)));
+    slider.addEventListener('change', () => this.jumpTo(Number(slider.value)));
+    label.addEventListener('click', () => void this.askPage());
+    reader.onTap = (region) => {
+      if (reader.viewMode === 'paged' && region === 'left') reader.prev();
+      else if (reader.viewMode === 'paged' && region === 'right') reader.next();
+      else void this.setImmersive(!this.immersive);
+    };
+  }
+
+  /** Jumps and remembers where we came from so one tap returns. */
+  private jumpTo(page: number): void {
+    if (!this.reader) return;
+    const from = this.reader.page;
+    if (Math.abs(page - from) > 1) this.showJumpBack(from);
+    this.reader.goTo(page);
+  }
+
+  private showJumpBack(page: number): void {
+    const btn = this.root?.querySelector('#r-back') as HTMLButtonElement | null;
+    if (!btn) return;
+    this.jumpBackPage = page;
+    btn.textContent = `↩ رجوع للصفحة ${page}`;
+    btn.hidden = false;
+    window.clearTimeout(this.jumpBackTimer);
+    this.jumpBackTimer = window.setTimeout(() => this.hideJumpBack(), 10000);
+  }
+
+  private hideJumpBack(): void {
+    const btn = this.root?.querySelector('#r-back') as HTMLButtonElement | null;
+    if (btn) btn.hidden = true;
+    this.jumpBackPage = null;
+  }
+
+  private askPage(): Promise<void> {
+    return new Promise((resolve) => {
+      if (!this.reader) return resolve();
+      const dlg = document.createElement('dialog');
+      dlg.innerHTML = `<p>اذهب إلى صفحة (1 – ${this.reader.numPages})</p>
+        <input id="gp" type="number" inputmode="numeric" min="1" max="${this.reader.numPages}" value="${this.reader.page}" />
+        <div class="row"><button data-v="0">إلغاء</button><button data-v="1">اذهب</button></div>`;
+      const done = (go: boolean) => {
+        const v = Number((dlg.querySelector('#gp') as HTMLInputElement).value);
+        dlg.close();
+        dlg.remove();
+        if (go && Number.isFinite(v)) this.jumpTo(v);
+        resolve();
+      };
+      dlg.addEventListener('click', (e) => {
+        const v = (e.target as HTMLElement).dataset?.v;
+        if (v !== undefined) done(v === '1');
+      });
+      dlg.addEventListener('cancel', () => done(false));
+      document.body.appendChild(dlg);
+      dlg.showModal();
+      (dlg.querySelector('#gp') as HTMLInputElement).select();
+    });
+  }
+
+  private applyFilter(f: PageFilter): void {
+    this.reader?.setFilter(f);
+    const scroller = this.root?.querySelector('#r-scroller') as HTMLElement | null;
+    if (scroller) scroller.dataset.filter = f;
+    const btn = this.root?.querySelector('#r-filter');
+    if (btn) btn.textContent = FILTER_LABEL[f];
+  }
+
+  private syncModeButton(): void {
+    const btn = this.root?.querySelector('#r-mode');
+    if (btn && this.reader) btn.textContent = this.reader.viewMode === 'continuous' ? '⇅' : '▭';
+  }
+
+  private async setImmersive(on: boolean): Promise<void> {
+    this.immersive = on;
+    this.root?.classList.toggle('immersive', on);
+    try {
+      await this.files.setImmersive({ enabled: on });
+    } catch {
+      // the in-app bars are hidden anyway; system bars are best-effort
+    }
+  }
+
+  private toggleStats(): void {
+    const box = this.root?.querySelector('#r-statsbox') as HTMLElement | null;
+    if (!box) return;
+    box.hidden = !box.hidden;
+    window.clearInterval(this.statsTimer);
+    if (box.hidden) return;
+    const tick = () => {
+      if (!this.reader) return;
+      const s = this.reader.stats();
+      box.textContent =
+        `fps ${s.fps}  worst-frame ${s.worstFrameMs}ms\n` +
+        `heap ${s.heapMB ?? 'n/a'} MB  canvases ${s.canvases}\n` +
+        `avg render ${s.avgRenderMs}ms  pages ${s.pages}`;
+    };
+    tick();
+    this.statsTimer = window.setInterval(tick, 500);
+  }
+
+  async close(fromButton: boolean): Promise<void> {
+    if (this.closing) return;
+    this.closing = true;
+    window.removeEventListener('popstate', this.onPop);
+    window.clearInterval(this.statsTimer);
+    window.clearTimeout(this.jumpBackTimer);
+    if (this.immersive) await this.setImmersive(false);
+    if (fromButton && history.state?.reader) history.back(); // pops our entry; our popstate listener is already removed
+    await this.reader?.destroy();
+    this.reader = null;
+    this.root?.remove();
+    this.root = null;
+    this.onClosed();
+  }
+}

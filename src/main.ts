@@ -1,6 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { APP_VERSION } from './app-info';
 import { BooksRepo } from './db/books-repo';
+import { SettingsRepo } from './db/settings-repo';
+import { ReaderView } from './reader/reader-view';
 import { openCapacitorDb } from './db/capacitor-db';
 import { runMigrations } from './db/migrator';
 import { SafhaFiles } from './files/plugin';
@@ -20,7 +22,18 @@ async function boot(): Promise<void> {
   await runMigrations(db);
   const repo = new BooksRepo(db);
   const service = new LibraryService(repo, SafhaFiles);
-  await new LibraryView(root, repo, service, SafhaFiles, APP_VERSION).start();
+  const settings = new SettingsRepo(db);
+  const libraryRoot = document.createElement('div');
+  root.replaceChildren(libraryRoot);
+  const reader = new ReaderView(document.body, SafhaFiles, repo, settings, () => {
+    libraryRoot.hidden = false;
+    void library.refresh();
+  });
+  const library = new LibraryView(libraryRoot, repo, service, SafhaFiles, APP_VERSION, async (book) => {
+    libraryRoot.hidden = true;
+    await reader.open(book);
+  });
+  await library.start();
 }
 
 boot().catch((e) => {

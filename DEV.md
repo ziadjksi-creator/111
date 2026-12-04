@@ -22,3 +22,13 @@ aapt dump permissions android/app/build/outputs/apk/release/app-release-unsigned
 ## تشغيل على تليفون
 فعّل USB debugging، `adb install -r app-debug.apk`. للـ debugging: `chrome://inspect`.
 رقم النسخة بيظهر تحت "Hello" في التطبيق (من `package.json`).
+
+## اختبار القارئ في Chrome حقيقي (e2e)
+محتاج Chrome + `pip install playwright reportlab`:
+```
+npm run e2e:build
+npx vite preview -c vite.harness.config.ts --port 4173 &
+npm run test:e2e
+```
+بيولّد PDFs (300 و1000 صفحة) ويفحص الـ virtualization والذاكرة والـ zoom والـ paged والـ CSP.
+على التليفون: زرار 📊 في القارئ بيعرض fps والـ heap وعدد الـ canvases.

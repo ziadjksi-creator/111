@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'" />
+    <style>html,body{margin:0;height:100%} #r{position:absolute;inset:0;overflow:auto;touch-action:pan-x pan-y}
+      .pdf-content{position:relative;margin:0 auto}.pdf-page{position:absolute;background:#fff}.pdf-page canvas{display:block}
+      .paged{scroll-snap-type:y mandatory}.paged .pdf-page{scroll-snap-align:start}</style>
+  </head>
+  <body>
+    <div id="r"></div>
+    <script type="module" src="./harness.ts"></script>
+  </body>
+</html>

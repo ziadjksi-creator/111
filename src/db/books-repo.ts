@@ -125,6 +125,10 @@ export class BooksRepo {
     return { book: (await this.getBook(id)) as Book, created: true };
   }
 
+  async setTotalPages(id: string, pages: number): Promise<void> {
+    await this.db.run('UPDATE books SET total_pages = ? WHERE id = ?', [pages, id]);
+  }
+
   async setFileStatus(id: string, status: FileStatus): Promise<void> {
     await this.db.run('UPDATE books SET file_status = ? WHERE id = ?', [status, id]);
   }

@@ -17,3 +17,4 @@ android/app/src/main/res/xml/config.xml
 *.jks
 keystore.properties
 !debug.keystore
+public/pdfjs/

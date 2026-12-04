@@ -1,16 +1,19 @@
 {
   "name": "safha-reader",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "npm run assets && vite",
+    "build": "npm run assets && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "cap:sync": "npm run build && cap sync android",
-    "check:permissions": "bash scripts/check-permissions.sh"
+    "check:permissions": "bash scripts/check-permissions.sh",
+    "assets": "node scripts/copy-pdfjs-assets.mjs",
+    "test:e2e": "python3 e2e/make_pdfs.py /tmp/harness-dist/books && python3 e2e/reader_test.py",
+    "e2e:build": "vite build -c vite.harness.config.ts && mkdir -p /tmp/harness-dist/books"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
@@ -25,6 +28,7 @@
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.1",
     "@capacitor/android": "^8.6.3",
-    "@capacitor/core": "^8.6.3"
+    "@capacitor/core": "^8.6.3",
+    "pdfjs-dist": "^6.5.438"
   }
 }

@@ -52,6 +52,7 @@ export class LibraryView {
     private readonly service: LibraryService,
     private readonly files: FilesApi,
     private readonly version: string,
+    private readonly openBook: (book: Book) => Promise<void>,
   ) {}
 
   async start(): Promise<void> {
@@ -118,7 +119,7 @@ export class LibraryView {
         const id = el.dataset.id as string;
         if (el.dataset.act === 'relink') void this.onRelink(id);
         else if (el.dataset.act === 'remove') void this.onRemove(id);
-        else if (el.dataset.act === 'open') void this.onTestOpen(id);
+        else if (el.dataset.act === 'open') void this.onOpen(id);
       });
     });
   }
@@ -131,7 +132,7 @@ export class LibraryView {
            <button data-act="relink" data-id="${esc(b.id)}">حدد الملف تاني</button>`;
     return `<article class="card ${b.fileStatus !== 'ok' ? 'bad' : ''}">
       <div class="title" data-act="open" data-id="${esc(b.id)}">${esc(b.title)}</div>
-      <div class="meta">${esc(formatSize(b.sizeBytes))}</div>
+      <div class="meta">${esc([formatSize(b.sizeBytes), b.totalPages > 0 ? `${b.totalPages} صفحة` : ''].filter(Boolean).join(' · '))}</div>
       ${status}
       <button class="link" data-act="remove" data-id="${esc(b.id)}">حذف من الأرشيف</button>
     </article>`;
@@ -193,21 +194,18 @@ export class LibraryView {
     });
   }
 
-  /** Batch 1 stand-in for the reader: proves the saved URI still opens and the cache copy works. */
-  private onTestOpen(id: string): Promise<void> {
+  private onOpen(id: string): Promise<void> {
     const book = this.books.find((b) => b.id === id);
     if (!book) return Promise.resolve();
-    return this.guarded('فتح الملف فشل', async () => {
-      const t0 = performance.now();
-      try {
-        const r = await this.files.copyToCache({ uri: book.uri, key: book.id });
-        const ms = Math.round(performance.now() - t0);
-        this.toast(`اتفتح ✓ ${formatSize(r.size)} · ${ms}ms${r.cached ? ' (من الكاش)' : ''}`);
-      } catch (e) {
-        const status = (await this.files.checkAccess({ uri: book.uri })).status;
-        await this.repo.setFileStatus(book.id, status);
-        throw new Error(status === 'ok' ? String(e) : status === 'missing' ? 'الملف مش موجود' : 'الصلاحية اتسحبت', { cause: e });
-      }
-    });
+    if (book.fileStatus !== 'ok') {
+      this.toast(book.fileStatus === 'missing' ? 'الملف مش موجود. اضغط "حدد الملف تاني".' : 'الصلاحية على الملف اتسحبت. اضغط "حدد الملف تاني".');
+      return Promise.resolve();
+    }
+    return this.openBook(book);
+  }
+
+  /** Called when the reader closes: refresh cards (page counts etc.). */
+  async refresh(): Promise<void> {
+    await this.reload();
   }
 }
