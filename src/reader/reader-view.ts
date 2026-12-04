@@ -92,6 +92,11 @@ export class ReaderView {
       if (mode === 'paged') reader.setMode('paged');
       this.syncModeButton();
       this.bindReader(reader, root);
+      if (reader.viewMode === 'paged' && (await this.settings.get('reader.fullscreenHint', '0')) === '0') {
+        await this.settings.set('reader.fullscreenHint', '1');
+        this.toast('الصفحة ملء الشاشة. دوس في النص لإظهار القوائم، واسحب أو دوس على الطرف لتقليب الصفحة');
+      }
+      if (reader.viewMode === 'paged') await this.setImmersive(true); // the page is the whole screen
       reader.resetStats();
       await this.startReading(book, reader, root);
       console.info(`reader ready in ${Math.round(performance.now() - t0)}ms (${reader.numPages} pages)`);
@@ -202,6 +207,7 @@ export class ReaderView {
     q('r-dir').addEventListener('click', async () => {
       if (!this.reader || !this.book) return;
       this.reader.flip.rtl = !this.reader.flip.rtl;
+      this.reader.syncFlip();
       await this.settings.set(`reader.rtl.${this.book.id}`, this.reader.flip.rtl ? '1' : '0');
       this.toast(this.reader.flip.rtl ? 'التقليب: من الشمال لليمين (كتاب عربي)' : 'التقليب: من اليمين للشمال (كتاب إنجليزي)');
     });
@@ -318,6 +324,7 @@ export class ReaderView {
     if (btn && this.reader) btn.textContent = this.reader.viewMode === 'continuous' ? '⇅' : '▭';
     const dir = this.root?.querySelector('#r-dir') as HTMLElement | null;
     if (dir && this.reader) dir.hidden = this.reader.viewMode !== 'paged';
+    this.root?.classList.toggle('paged-mode', this.reader?.viewMode === 'paged');
   }
 
   private async setImmersive(on: boolean): Promise<void> {

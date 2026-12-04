@@ -1,3 +1,4 @@
+import { PageCurl, PAPER } from './page-curl';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
@@ -10,6 +11,12 @@ import {
   outputScale,
   visibleRange,
 } from './layout';
+
+const SHEET_FILTER: Record<PageFilter, string> = {
+  none: 'none',
+  dark: 'invert(1) hue-rotate(180deg)',
+  sepia: 'sepia(0.6) contrast(0.92) brightness(0.97)',
+};
 
 export type ViewMode = 'continuous' | 'paged';
 export type PageFilter = 'none' | 'dark' | 'sepia';
@@ -58,9 +65,9 @@ function assetUrl(rel: string): string {
  */
 export class PdfReader {
   onMove: (() => void) | null = null;
-  /** Page-turn animation: rtl = book bound on the right (Arabic), enabled = play the flip. */
-  flip = { rtl: false, enabled: true };
-  private flipping: { finish: () => void } | null = null;
+  /** Page turning: rtl = book bound on the right (Arabic), enabled = animate the curl (otherwise pages jump). */
+  readonly flip = { rtl: false, enabled: true };
+  private curl: PageCurl | null = null;
   onPageChange: ((page: number) => void) | null = null;
   onTap: ((region: TapRegion) => void) | null = null;
   onZoomChange: ((zoom: number) => void) | null = null;
@@ -152,21 +159,86 @@ export class PdfReader {
 
   setFilter(filter: PageFilter): void {
     this.scroller.dataset.filter = filter;
+    this.curl?.setFilter(filter);
   }
 
   setMode(mode: ViewMode): void {
     if (mode === this.mode) return;
     const page = this.current;
-    this.flipping?.finish();
     this.mode = mode;
     this.zoom = 1;
     this.scroller.classList.toggle('paged', mode === 'paged');
-    this.relayout(true);
-    this.goTo(page + 1);
+    if (mode === 'paged') {
+      const host = this.scroller.parentElement;
+      if (!host) throw new Error('reader container needs a parent');
+      this.scroller.style.visibility = 'hidden';
+      this.curl = new PageCurl(host, this.pdf.numPages, (i, w, h, f) => this.renderSheet(i, w, h, f), {
+        onPage: (i) => this.curlMoved(i),
+        onTap: (region) => this.onTap?.(region),
+      });
+      this.curl.rtl = this.flip.rtl;
+      this.curl.animate = this.flip.enabled;
+      this.curl.setFilter((this.scroller.dataset.filter as PageFilter | undefined) ?? 'none');
+      this.curl.show(page);
+    } else {
+      this.curl?.destroy();
+      this.curl = null;
+      this.scroller.style.visibility = '';
+      this.relayout(true);
+      this.goTo(page + 1);
+    }
+  }
+
+  /** The reader view changed direction / animation settings. */
+  syncFlip(): void {
+    if (!this.curl) return;
+    this.curl.rtl = this.flip.rtl;
+    this.curl.animate = this.flip.enabled;
+    this.curl.show(this.curl.index);
+  }
+
+  private curlMoved(i: number): void {
+    if (i === this.current) return;
+    this.current = i;
+    this.onPageChange?.(i + 1);
+    this.onMove?.();
+  }
+
+  /** One full-screen page: fitted into the viewport, centred, on paper (with the colour filter baked in). */
+  private async renderSheet(index: number, pxW: number, pxH: number, filter: PageFilter): Promise<HTMLCanvasElement> {
+    const page = await this.pdf.getPage(index + 1);
+    try {
+      const v1 = page.getViewport({ scale: 1 });
+      const scale = Math.min(pxW / v1.width, pxH / v1.height);
+      const viewport = page.getViewport({ scale });
+      const tmp = document.createElement('canvas');
+      tmp.width = Math.max(1, Math.floor(viewport.width));
+      tmp.height = Math.max(1, Math.floor(viewport.height));
+      await page.render({ canvas: tmp, viewport }).promise;
+      const sheet = document.createElement('canvas');
+      sheet.width = pxW;
+      sheet.height = pxH;
+      const ctx = sheet.getContext('2d');
+      if (!ctx) throw new Error('canvas 2d unavailable');
+      ctx.fillStyle = PAPER[filter];
+      ctx.fillRect(0, 0, pxW, pxH);
+      ctx.filter = SHEET_FILTER[filter];
+      ctx.drawImage(tmp, Math.round((pxW - tmp.width) / 2), Math.round((pxH - tmp.height) / 2));
+      ctx.filter = 'none';
+      tmp.width = tmp.height = 0;
+      return sheet;
+    } finally {
+      page.cleanup();
+    }
   }
 
   goTo(page: number): void {
     const i = Math.min(this.pdf.numPages, Math.max(1, Math.round(page))) - 1;
+    if (this.curl) {
+      this.curl.show(i);
+      this.curlMoved(i);
+      return;
+    }
     const top = this.mode === 'paged' ? this.tops[i] : this.tops[i] - PAGE_GAP;
     this.scroller.scrollTop = Math.max(0, top);
     this.scheduleUpdate();
@@ -179,71 +251,15 @@ export class PdfReader {
     this.turn(-1);
   }
 
-  /** One page forward/back. In paged mode this plays the page-turn animation. */
+  /** One page forward/back. In paged mode this plays the page-curl animation. */
   private turn(d: 1 | -1): void {
-    this.flipping?.finish();
+    if (this.curl) {
+      if (d === 1) this.curl.next();
+      else this.curl.prev();
+      return;
+    }
     const target = this.page + d;
-    if (target < 1 || target > this.pdf.numPages) return;
-    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (this.mode === 'paged' && this.flip.enabled && !reduce && this.playFlip(target, d)) return;
-    this.goTo(target);
-  }
-
-  /**
-   * Book-style page turn. Forward: the current page peels away around the spine, revealing the next page.
-   * Backward: the previous page swings back down over the current one. Returns false if a snapshot is unavailable.
-   */
-  private playFlip(target: number, d: 1 | -1): boolean {
-    const host = this.scroller.parentElement;
-    const cur = this.slots.get(this.current);
-    const src = d === 1 ? cur : this.slots.get(target - 1);
-    if (!host || !cur || !src?.canvas || !cur.canvas) return false;
-    const hr = host.getBoundingClientRect();
-    const r = cur.el.getBoundingClientRect();
-    const sheet = document.createElement('div');
-    sheet.className = 'flip-sheet';
-    sheet.dataset.filter = this.scroller.dataset.filter ?? 'none';
-    Object.assign(sheet.style, {
-      left: `${r.left - hr.left}px`,
-      top: `${r.top - hr.top}px`,
-      width: `${r.width}px`,
-      height: `${r.height}px`,
-    });
-    const snap = document.createElement('canvas');
-    snap.width = src.canvas.width;
-    snap.height = src.canvas.height;
-    snap.style.width = '100%';
-    snap.style.height = '100%';
-    snap.getContext('2d')?.drawImage(src.canvas, 0, 0);
-    const shade = document.createElement('div');
-    shade.className = 'flip-shade';
-    sheet.append(snap, shade);
-    const spineLeft = this.flip.rtl ? d === -1 : d === 1;
-    const sign = spineLeft ? -1 : 1;
-    sheet.style.transformOrigin = spineLeft ? 'left center' : 'right center';
-    if (!spineLeft) shade.style.transform = 'scaleX(-1)';
-    host.appendChild(sheet);
-    const open = `perspective(1400px) rotateY(${sign * 100}deg)`;
-    const shut = 'perspective(1400px) rotateY(0deg)';
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      this.flipping = null;
-      anim.cancel();
-      sheet.remove();
-      if (d === -1) this.goTo(target);
-    };
-    if (d === 1) this.goTo(target);
-    const frames: Keyframe[] =
-      d === 1
-        ? [{ transform: shut, opacity: 1 }, { transform: `perspective(1400px) rotateY(${sign * 85}deg)`, opacity: 1, offset: 0.8 }, { transform: open, opacity: 0 }]
-        : [{ transform: open, opacity: 0 }, { transform: `perspective(1400px) rotateY(${sign * 85}deg)`, opacity: 1, offset: 0.2 }, { transform: shut, opacity: 1 }];
-    const anim = sheet.animate(frames, { duration: 360, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' });
-    shade.animate(d === 1 ? [{ opacity: 0 }, { opacity: 0.45 }] : [{ opacity: 0.45 }, { opacity: 0 }], { duration: 360, fill: 'forwards' });
-    this.flipping = { finish };
-    anim.finished.then(finish, () => undefined);
-    return true;
+    if (target >= 1 && target <= this.pdf.numPages) this.goTo(target);
   }
 
   /** Zoom relative to the fit-width size. focal is in scroller-viewport coordinates. */
@@ -269,6 +285,7 @@ export class PdfReader {
 
   /** Current position in layout-independent terms: page, fraction of that page scrolled, zoom. */
   position(): { page: number; offset: number; zoom: number } {
+    if (this.curl) return { page: this.current + 1, offset: 0, zoom: 1 };
     const i = this.current;
     const h = this.heights[i] || 1;
     const top = this.mode === 'paged' ? this.tops[i] : this.tops[i] - PAGE_GAP;
@@ -278,6 +295,10 @@ export class PdfReader {
 
   /** Restores a saved position (zoom first, then page, then the fractional offset inside the page). */
   restore(p: { page: number; offset: number; zoom: number }): void {
+    if (this.curl) {
+      this.goTo(p.page);
+      return;
+    }
     if (this.mode === 'continuous' && p.zoom && p.zoom !== this.zoom) this.setZoom(p.zoom);
     this.goTo(p.page);
     if (this.mode === 'continuous' && p.offset > 0) {
@@ -317,6 +338,11 @@ export class PdfReader {
   }
 
   stats(): ReaderStats {
+    if (this.curl) {
+      const c = this.curl.stats();
+      const mem0 = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+      return { fps: c.fps, worstFrameMs: c.worstFrameMs, heapMB: mem0 ? Math.round(mem0.usedJSHeapSize / 1048576) : null, canvases: c.sheets, pages: this.pdf.numPages, avgRenderMs: c.avgRenderMs };
+    }
     const now = performance.now();
     const recent = this.frameTimes.filter((t) => now - t < 1000);
     const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
@@ -338,6 +364,8 @@ export class PdfReader {
 
   async destroy(): Promise<void> {
     this.destroyed = true;
+    this.curl?.destroy();
+    this.curl = null;
     cancelAnimationFrame(this.raf);
     window.clearTimeout(this.resizeTimer);
     this.resizeObserver.disconnect();
@@ -432,7 +460,7 @@ export class PdfReader {
   }
 
   private update(): void {
-    if (this.destroyed || this.tops.length === 0) return;
+    if (this.destroyed || this.curl || this.tops.length === 0) return;
     const vh = this.scroller.clientHeight;
     const top = this.scroller.scrollTop;
     const buffer = this.mode === 'paged' ? vh : vh * BUFFER_VIEWPORTS;
@@ -597,17 +625,6 @@ export class PdfReader {
           this.setZoom(p.zoom0 * p.ratio, { x: p.fx, y: p.fy });
         }
         return;
-      }
-      if (down && this.mode === 'paged' && e.changedTouches.length === 1) {
-        const dx = e.changedTouches[0].clientX - down.x;
-        const dy = e.changedTouches[0].clientY - down.y;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && performance.now() - down.t < 700) {
-          down = null;
-          // swiping toward the spine side turns forward: LTR book swipe left, RTL book swipe right
-          if ((dx < 0) !== this.flip.rtl) this.next();
-          else this.prev();
-          return;
-        }
       }
       if (!down || down.moved || performance.now() - down.t > 400) {
         down = null;

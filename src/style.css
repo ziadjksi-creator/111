@@ -66,10 +66,7 @@ dialog.toc { width: min(92vw, 480px); max-height: 80vh; }
 .hrow { display: flex; flex-direction: column; gap: 2px; padding: 8px 4px; border-bottom: 1px solid rgba(128,128,128,.2); }
 .hrow small { opacity: .65; }
 
-.flip-sheet { position: absolute; z-index: 3; background: #fff; pointer-events: none; backface-visibility: hidden; box-shadow: 0 2px 14px #0007; will-change: transform, opacity; }
-.flip-sheet[data-filter="dark"] canvas { filter: invert(1) hue-rotate(180deg); }
-.flip-sheet[data-filter="dark"] { background: #111; }
-.flip-sheet[data-filter="sepia"] canvas { filter: sepia(.6) contrast(.92) brightness(.97); }
-.flip-sheet[data-filter="sepia"] { background: #f3e7cf; }
-.flip-sheet canvas { display: block; }
-.flip-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.5), rgba(0,0,0,0) 60%); opacity: 0; }
+.curl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; touch-action: none; display: block; }
+.reader.paged-mode .bar { position: absolute; left: 0; right: 0; z-index: 6; opacity: .97; }
+.reader.paged-mode .bar.top { top: 0; }
+.reader.paged-mode .bar.bottom { bottom: 0; }
