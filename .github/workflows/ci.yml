@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, safha]
 
 permissions:
   contents: write
@@ -41,14 +41,14 @@ jobs:
         with:
           name: safha-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Publish APK to apk branch (main only)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Publish APK to safha-apk branch
+        if: github.event_name == 'push'
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/safha.apk
           git config user.name github-actions; git config user.email actions@users.noreply.github.com
-          git checkout --orphan apk
+          git checkout --orphan safha-apk
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/safha.apk ./safha.apk
           git add safha.apk
           git commit -m "APK build ${GITHUB_SHA::7}"
-          git push -f origin apk
+          git push -f origin safha-apk
