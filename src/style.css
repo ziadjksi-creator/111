@@ -32,8 +32,7 @@ pre { white-space: pre-wrap; background: #8881; padding: 8px; border-radius: 8px
 .reader.immersive .bar { display: none; }
 .r-body { position: relative; flex: 1; min-height: 0; }
 .r-scroller { position: absolute; inset: 0; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.r-scroller.paged { scroll-snap-type: y mandatory; overflow-x: hidden; }
-.r-scroller.paged .pdf-page { scroll-snap-align: start; }
+.r-scroller.paged { overflow: hidden; touch-action: none; }
 .pdf-content { position: relative; margin: 0 auto; }
 .pdf-page { position: absolute; background: #fff; box-shadow: 0 1px 4px #0005; }
 .pdf-page canvas { display: block; }
@@ -66,3 +65,11 @@ dialog.toc { width: min(92vw, 480px); max-height: 80vh; }
 .filters select { padding: 8px; border-radius: 8px; background: transparent; color: inherit; border: 1px solid rgba(128,128,128,.4); font: inherit; }
 .hrow { display: flex; flex-direction: column; gap: 2px; padding: 8px 4px; border-bottom: 1px solid rgba(128,128,128,.2); }
 .hrow small { opacity: .65; }
+
+.flip-sheet { position: absolute; z-index: 3; background: #fff; pointer-events: none; backface-visibility: hidden; box-shadow: 0 2px 14px #0007; will-change: transform, opacity; }
+.flip-sheet[data-filter="dark"] canvas { filter: invert(1) hue-rotate(180deg); }
+.flip-sheet[data-filter="dark"] { background: #111; }
+.flip-sheet[data-filter="sepia"] canvas { filter: sepia(.6) contrast(.92) brightness(.97); }
+.flip-sheet[data-filter="sepia"] { background: #f3e7cf; }
+.flip-sheet canvas { display: block; }
+.flip-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.5), rgba(0,0,0,0) 60%); opacity: 0; }

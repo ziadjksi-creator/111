@@ -50,6 +50,7 @@ export class ReaderView {
         <button id="r-close" aria-label="رجوع">→</button>
         <div class="r-title">${esc(book.title)}</div>
         <button id="r-toc" aria-label="الفهرس">☰</button>
+        <button id="r-dir" aria-label="اتجاه تقليب الصفحات">⇄</button>
         <button id="r-mode" aria-label="وضع العرض">⇅</button>
         <button id="r-zout" aria-label="تصغير">−</button>
         <button id="r-zin" aria-label="تكبير">+</button>
@@ -82,8 +83,12 @@ export class ReaderView {
       msg.hidden = true;
       await this.repo.setTotalPages(book.id, reader.numPages);
       const filter = (await this.settings.get('reader.filter', 'none')) as PageFilter;
-      const mode = (await this.settings.get('reader.mode', 'continuous')) as ViewMode;
+      const mode = (await this.settings.get('reader.mode', 'paged')) as ViewMode;
       this.applyFilter(FILTERS.includes(filter) ? filter : 'none');
+      const hasArabic = /[\u0600-\u06FF]/.test(book.title);
+      const savedDir = await this.settings.get(`reader.rtl.${book.id}`, '');
+      reader.flip.rtl = savedDir === '' ? hasArabic : savedDir === '1';
+      reader.flip.enabled = (await this.settings.get('reader.flip', '1')) === '1';
       if (mode === 'paged') reader.setMode('paged');
       this.syncModeButton();
       this.bindReader(reader, root);
@@ -194,6 +199,12 @@ export class ReaderView {
     q('r-close').addEventListener('click', () => void this.close(true));
     q('r-toc').hidden = true;
     q('r-toc').addEventListener('click', () => this.showToc());
+    q('r-dir').addEventListener('click', async () => {
+      if (!this.reader || !this.book) return;
+      this.reader.flip.rtl = !this.reader.flip.rtl;
+      await this.settings.set(`reader.rtl.${this.book.id}`, this.reader.flip.rtl ? '1' : '0');
+      this.toast(this.reader.flip.rtl ? 'التقليب: من الشمال لليمين (كتاب عربي)' : 'التقليب: من اليمين للشمال (كتاب إنجليزي)');
+    });
     q('r-mode').addEventListener('click', async () => {
       if (!this.reader) return;
       const next: ViewMode = this.reader.viewMode === 'continuous' ? 'paged' : 'continuous';
@@ -236,8 +247,11 @@ export class ReaderView {
     slider.addEventListener('change', () => this.jumpTo(Number(slider.value)));
     label.addEventListener('click', () => void this.askPage());
     reader.onTap = (region) => {
-      if (reader.viewMode === 'paged' && region === 'left') reader.prev();
-      else if (reader.viewMode === 'paged' && region === 'right') reader.next();
+      // tapping the far side of the spine turns forward: LTR book -> right edge, RTL book -> left edge
+      if (reader.viewMode === 'paged' && region !== 'center') {
+        if ((region === 'right') !== reader.flip.rtl) reader.next();
+        else reader.prev();
+      }
       else void this.setImmersive(!this.immersive);
     };
   }
@@ -302,6 +316,8 @@ export class ReaderView {
   private syncModeButton(): void {
     const btn = this.root?.querySelector('#r-mode');
     if (btn && this.reader) btn.textContent = this.reader.viewMode === 'continuous' ? '⇅' : '▭';
+    const dir = this.root?.querySelector('#r-dir') as HTMLElement | null;
+    if (dir && this.reader) dir.hidden = this.reader.viewMode !== 'paged';
   }
 
   private async setImmersive(on: boolean): Promise<void> {

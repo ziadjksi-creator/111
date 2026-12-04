@@ -58,6 +58,9 @@ function assetUrl(rel: string): string {
  */
 export class PdfReader {
   onMove: (() => void) | null = null;
+  /** Page-turn animation: rtl = book bound on the right (Arabic), enabled = play the flip. */
+  flip = { rtl: false, enabled: true };
+  private flipping: { finish: () => void } | null = null;
   onPageChange: ((page: number) => void) | null = null;
   onTap: ((region: TapRegion) => void) | null = null;
   onZoomChange: ((zoom: number) => void) | null = null;
@@ -154,6 +157,7 @@ export class PdfReader {
   setMode(mode: ViewMode): void {
     if (mode === this.mode) return;
     const page = this.current;
+    this.flipping?.finish();
     this.mode = mode;
     this.zoom = 1;
     this.scroller.classList.toggle('paged', mode === 'paged');
@@ -169,10 +173,77 @@ export class PdfReader {
   }
 
   next(): void {
-    this.goTo(this.page + 1);
+    this.turn(1);
   }
   prev(): void {
-    this.goTo(this.page - 1);
+    this.turn(-1);
+  }
+
+  /** One page forward/back. In paged mode this plays the page-turn animation. */
+  private turn(d: 1 | -1): void {
+    this.flipping?.finish();
+    const target = this.page + d;
+    if (target < 1 || target > this.pdf.numPages) return;
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (this.mode === 'paged' && this.flip.enabled && !reduce && this.playFlip(target, d)) return;
+    this.goTo(target);
+  }
+
+  /**
+   * Book-style page turn. Forward: the current page peels away around the spine, revealing the next page.
+   * Backward: the previous page swings back down over the current one. Returns false if a snapshot is unavailable.
+   */
+  private playFlip(target: number, d: 1 | -1): boolean {
+    const host = this.scroller.parentElement;
+    const cur = this.slots.get(this.current);
+    const src = d === 1 ? cur : this.slots.get(target - 1);
+    if (!host || !cur || !src?.canvas || !cur.canvas) return false;
+    const hr = host.getBoundingClientRect();
+    const r = cur.el.getBoundingClientRect();
+    const sheet = document.createElement('div');
+    sheet.className = 'flip-sheet';
+    sheet.dataset.filter = this.scroller.dataset.filter ?? 'none';
+    Object.assign(sheet.style, {
+      left: `${r.left - hr.left}px`,
+      top: `${r.top - hr.top}px`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+    });
+    const snap = document.createElement('canvas');
+    snap.width = src.canvas.width;
+    snap.height = src.canvas.height;
+    snap.style.width = '100%';
+    snap.style.height = '100%';
+    snap.getContext('2d')?.drawImage(src.canvas, 0, 0);
+    const shade = document.createElement('div');
+    shade.className = 'flip-shade';
+    sheet.append(snap, shade);
+    const spineLeft = this.flip.rtl ? d === -1 : d === 1;
+    const sign = spineLeft ? -1 : 1;
+    sheet.style.transformOrigin = spineLeft ? 'left center' : 'right center';
+    if (!spineLeft) shade.style.transform = 'scaleX(-1)';
+    host.appendChild(sheet);
+    const open = `perspective(1400px) rotateY(${sign * 100}deg)`;
+    const shut = 'perspective(1400px) rotateY(0deg)';
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      this.flipping = null;
+      anim.cancel();
+      sheet.remove();
+      if (d === -1) this.goTo(target);
+    };
+    if (d === 1) this.goTo(target);
+    const frames: Keyframe[] =
+      d === 1
+        ? [{ transform: shut, opacity: 1 }, { transform: `perspective(1400px) rotateY(${sign * 85}deg)`, opacity: 1, offset: 0.8 }, { transform: open, opacity: 0 }]
+        : [{ transform: open, opacity: 0 }, { transform: `perspective(1400px) rotateY(${sign * 85}deg)`, opacity: 1, offset: 0.2 }, { transform: shut, opacity: 1 }];
+    const anim = sheet.animate(frames, { duration: 360, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' });
+    shade.animate(d === 1 ? [{ opacity: 0 }, { opacity: 0.45 }] : [{ opacity: 0.45 }, { opacity: 0 }], { duration: 360, fill: 'forwards' });
+    this.flipping = { finish };
+    anim.finished.then(finish, () => undefined);
+    return true;
   }
 
   /** Zoom relative to the fit-width size. focal is in scroller-viewport coordinates. */
@@ -526,6 +597,17 @@ export class PdfReader {
           this.setZoom(p.zoom0 * p.ratio, { x: p.fx, y: p.fy });
         }
         return;
+      }
+      if (down && this.mode === 'paged' && e.changedTouches.length === 1) {
+        const dx = e.changedTouches[0].clientX - down.x;
+        const dy = e.changedTouches[0].clientY - down.y;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && performance.now() - down.t < 700) {
+          down = null;
+          // swiping toward the spine side turns forward: LTR book swipe left, RTL book swipe right
+          if ((dx < 0) !== this.flip.rtl) this.next();
+          else this.prev();
+          return;
+        }
       }
       if (!down || down.moved || performance.now() - down.t > 400) {
         down = null;

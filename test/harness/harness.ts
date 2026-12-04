@@ -1,4 +1,5 @@
 // Test-only page: mounts PdfReader on a plain div so e2e tests can drive it in real Chrome.
+import '../../src/style.css';
 import { PdfReader } from '../../src/reader/pdf-reader';
 
 declare global {
