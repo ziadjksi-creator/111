@@ -286,6 +286,25 @@ public class SafhaFilesPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    // ---------- update (opens the system browser; the app itself stays offline) ----------
+
+    @PluginMethod
+    public void openExternal(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || !url.startsWith("https://github.com/")) {
+            call.reject("only https://github.com/ links are allowed");
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("cannot open link: " + e.getMessage(), e);
+        }
+    }
+
     // ---------- helpers ----------
 
     private boolean takePersistable(Uri uri) {

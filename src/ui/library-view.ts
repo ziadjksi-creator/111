@@ -1,3 +1,4 @@
+import { updateUrl } from '../app-info';
 import type { Book, BooksRepo } from '../db/books-repo';
 import type { FilesApi } from '../files/plugin';
 import type { AddSummary, LibraryService } from '../library/library-service';
@@ -101,7 +102,7 @@ export class LibraryView {
   private render(): void {
     const cards = this.books.map((b) => this.card(b)).join('');
     this.root.innerHTML = `
-      <header><h1>صفحة</h1><small>v${esc(this.version)}</small></header>
+      <header><h1>صفحة</h1><small>v${esc(this.version)}</small><button class="link" id="update">تحديث التطبيق</button></header>
       <div class="actions">
         <button id="add-files" ${this.busy ? 'disabled' : ''}>＋ إضافة كتب</button>
         <button id="add-folder" ${this.busy ? 'disabled' : ''}>📁 إضافة مجلد</button>
@@ -110,6 +111,7 @@ export class LibraryView {
       <section id="books">${cards || '<p class="empty">الأرشيف فاضي. اضغط "إضافة كتب" واختار PDF.</p>'}</section>`;
     this.root.querySelector('#add-files')?.addEventListener('click', () => this.onAddFiles());
     this.root.querySelector('#add-folder')?.addEventListener('click', () => this.onAddFolder());
+    this.root.querySelector('#update')?.addEventListener('click', () => this.onUpdate());
     this.root.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => {
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -138,6 +140,15 @@ export class LibraryView {
   private setProgress(done: number, total: number): void {
     const el = this.root.querySelector('#progress');
     if (el) el.textContent = `جاري الإضافة… ${done} / ${total}`;
+  }
+
+  private async onUpdate(): Promise<void> {
+    try {
+      await this.files.openExternal({ url: updateUrl() });
+      this.toast(`النسخة الحالية v${this.version}. هيتفتح المتصفح لتحميل آخر نسخة، افتح الملف بعد التحميل وثبّته فوق القديم.`);
+    } catch (e) {
+      this.toast(`تعذّر فتح رابط التحديث: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   private onAddFiles(): Promise<void> {

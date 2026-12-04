@@ -34,6 +34,7 @@ function fakeFiles(device: Record<string, { content: string; size?: number; stat
     async copyToCache() {
       return { path: '/cache/x.pdf', size: 1, cached: false };
     },
+    async openExternal() {},
     async checkAccess({ uri }: { uri: string }) {
       const f = device[uri];
       return { status: (f ? (f.status ?? 'ok') : 'missing') as FileStatus };

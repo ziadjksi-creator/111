@@ -17,6 +17,7 @@ export interface FilesApi {
   readHead(opts: { uri: string; length?: number }): Promise<{ data: string; size: number }>;
   copyToCache(opts: { uri: string; key: string; maxBytes?: number }): Promise<{ path: string; size: number; cached: boolean }>;
   checkAccess(opts: { uri: string }): Promise<{ status: FileStatus }>;
+  openExternal(opts: { url: string }): Promise<void>;
 }
 
 export const SafhaFiles = registerPlugin<FilesApi>('SafhaFiles');
