@@ -72,7 +72,7 @@ export class ReaderView {
       </div>
       <div class="r-body"><div class="r-scroller" id="r-scroller"></div><div class="r-msg" id="r-msg">جاري التحميل…</div></div>
       <button id="r-back" class="r-back" hidden></button>
-      <button id="r-handbox" class="hand-box" aria-label="إيقاف الكاميرا" hidden><span class="hand-dot"></span></button>
+      <button id="r-handbox" class="hand-box" aria-label="إيقاف الكاميرا" hidden></button>
       <pre id="r-statsbox" dir="ltr" hidden></pre>
       <div class="bar bottom">
         <input id="r-slider" type="range" min="1" max="1" value="1" />
@@ -111,6 +111,7 @@ export class ReaderView {
       if (reader.viewMode === 'paged') await this.setImmersive(true); // the page is the whole screen
       reader.resetStats();
       await this.startReading(book, reader, root);
+      if ((await this.settings.get('gesture.used', '0')) === '1') this.warmUpHand(root);
       console.info(`reader ready in ${Math.round(performance.now() - t0)}ms (${reader.numPages} pages)`);
     } catch (e) {
       const name = (e as { name?: string }).name ?? '';
@@ -278,6 +279,24 @@ export class ReaderView {
 
   // ---------- hand control (camera, on-device) ----------
 
+  /** Used the feature before: load the model quietly (camera stays OFF) so the next start is quick. */
+  private warmUpHand(root: HTMLElement): void {
+    window.setTimeout(() => {
+      if (this.closing || !this.root) return;
+      const box = root.querySelector('#r-handbox') as HTMLElement | null;
+      if (!box) return;
+      this.ensureCam(box);
+      void this.cam?.prepare().catch(() => undefined);
+    }, 1500);
+  }
+
+  private ensureCam(box: HTMLElement): void {
+    if (this.cam) return;
+    this.cam = new HandCamera(box);
+    this.cam.onGesture = (e) => this.onGesture(e);
+    this.cam.onPresence = (p) => box.classList.toggle('seen', p);
+  }
+
   private async toggleHand(): Promise<void> {
     if (this.handWanted) return this.stopHand();
     this.handWanted = true;
@@ -288,22 +307,20 @@ export class ReaderView {
     const box = this.root?.querySelector('#r-handbox') as HTMLElement | null;
     const btn = this.root?.querySelector('#r-hand') as HTMLElement | null;
     if (!box || !btn) return;
-    if (!this.cam) {
-      this.cam = new HandCamera(box);
-      this.cam.onGesture = (e) => this.onGesture(e);
-      this.cam.onPresence = (p) => box.classList.toggle('seen', p);
-    }
+    this.ensureCam(box);
+    if (!this.cam) return;
     try {
-      if (!silent) this.toast('بشغّل الكاميرا… (الصورة بتتحلل على الموبايل ومش بتتحفظ ولا بتتبعت)');
+      if (!silent) this.toast('بشغّل الكاميرا… (مفيش صورة بتظهر ولا بتتحفظ ولا بتتبعت)');
       await this.cam.start();
       if (!this.handWanted) return this.cam.stop();
       box.hidden = false;
       btn.classList.add('on');
+      void this.settings.set('gesture.used', '1');
       if (!silent)
         this.toast('كف مفتوحة تتحرك بسرعة لتقليب الصفحة. للزوم: السبابة والإبهام بس (الباقي مقفول) ثانية ثم افردهم أو قرّبهم');
     } catch (e) {
       this.handWanted = false;
-      this.cam.stop();
+      this.cam?.stop();
       box.hidden = true;
       btn.classList.remove('on');
       this.toast(describeCameraError(e));
@@ -442,7 +459,7 @@ export class ReaderView {
     window.clearInterval(this.tickTimer);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.handWanted = false;
-    this.cam?.stop();
+    this.cam?.dispose();
     this.cam = null;
     if (this.reader && this.book) {
       this.dirty = true;

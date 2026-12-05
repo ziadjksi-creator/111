@@ -51,12 +51,12 @@ with sync_playwright() as pw:
     res = p.evaluate("""async () => {
       const host = document.createElement('div'); document.body.appendChild(host);
       const cam = new window.__HandCamera(host);
-      try { await cam.start(); } catch (e) { return {err: String(e && e.message || e), name: e && e.name}; }
-      await new Promise(r => setTimeout(r, 2500));
+      const t0 = performance.now(); try { await cam.start(); } catch (e) { return {err: String(e && e.message || e), name: e && e.name}; }
+      await new Promise(r => setTimeout(r, 2500)); 
       const v = host.querySelector('video');
-      const out = {active: cam.active, playing: !!v && !v.paused && v.readyState >= 2, w: v && v.videoWidth};
+      const t1 = performance.now(); const out = {active: cam.active, playing: !!v && !v.paused && v.readyState >= 2, w: v && v.videoWidth};
       cam.stop();
-      out.after = {active: cam.active, video: !!host.querySelector('video')};
+      out.startMs = Math.round(t1 - t0 - 2500); out.after = {active: cam.active, video: !!host.querySelector('video')};
       return out;
     }""")
     print(res)

@@ -38,7 +38,7 @@ export function describeCameraError(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-const FRAME_MS = 66; // ~15 fps is plenty for gestures and keeps the battery alive
+const FRAME_MS = 33; // as fast as the model answers, but never faster than ~30 fps
 
 /**
  * Front camera → on-device hand landmarks → gesture events. Nothing leaves the device; no frame is stored.
@@ -48,6 +48,7 @@ export class HandCamera {
   private stream: MediaStream | null = null;
   private video: HTMLVideoElement | null = null;
   private hands: HandsInstance | null = null;
+  private prep: Promise<void> | null = null;
   private timer = 0;
   private running = false;
   private readonly recognizer = new GestureRecognizer();
@@ -62,28 +63,54 @@ export class HandCamera {
     return this.running;
   }
 
+  /** Loads the model and wasm (no camera involved) so a later start() is quick. Safe to call repeatedly. */
+  prepare(): Promise<void> {
+    this.prep ??= (async () => {
+      const Hands = await loadHands();
+      const hands = new Hands({ locateFile: (f) => `./mediapipe/${f}` });
+      hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.55, minTrackingConfidence: 0.5 });
+      hands.onResults((r) => this.onResults(r));
+      await hands.initialize();
+      this.hands = hands;
+    })().catch((e) => {
+      this.prep = null;
+      throw e;
+    });
+    return this.prep;
+  }
+
+  /** Frees the model (call when the reader closes). */
+  dispose(): void {
+    this.stop();
+    const h = this.hands;
+    this.hands = null;
+    this.prep = null;
+    if (h) void h.close().catch(() => undefined);
+  }
+
   async start(): Promise<void> {
     if (this.running) return;
     this.running = true;
     try {
-      const Hands = await loadHands();
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
-        audio: false,
-      });
+      // camera and model load in parallel: the camera usually takes the longer part of that wait
+      const [stream] = await Promise.all([
+        navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 30 } },
+          audio: false,
+        }),
+        this.prepare(),
+      ]);
+      this.stream = stream;
+      if (!this.running) return this.stop();
+      // Nothing is shown: the video only feeds the model, parked far off-screen.
       const video = document.createElement('video');
-      video.className = 'hand-preview';
+      video.className = 'hand-feed';
       video.muted = true;
       video.playsInline = true;
       video.srcObject = this.stream;
       this.previewHost.appendChild(video);
       this.video = video;
       await video.play();
-      const hands = new Hands({ locateFile: (f) => `./mediapipe/${f}` });
-      hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
-      hands.onResults((r) => this.onResults(r));
-      await hands.initialize();
-      this.hands = hands;
       if (!this.running) return this.stop();
       this.tick();
     } catch (e) {
@@ -99,9 +126,6 @@ export class HandCamera {
     this.stream = null;
     this.video?.remove();
     this.video = null;
-    const h = this.hands;
-    this.hands = null;
-    if (h) void h.close().catch(() => undefined);
     this.recognizer.reset();
     if (this.lastHand) this.onPresence?.(false);
     this.lastHand = false;

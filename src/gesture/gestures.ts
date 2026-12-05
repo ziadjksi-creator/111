@@ -65,10 +65,10 @@ export interface GestureOptions {
 }
 
 export const DEFAULTS: GestureOptions = {
-  swipeDistance: 0.28,
-  swipeWindowMs: 500,
-  cooldownMs: 1000,
-  zoomArmMs: 400,
+  swipeDistance: 0.22,
+  swipeWindowMs: 450,
+  cooldownMs: 700,
+  zoomArmMs: 250,
   lostMs: 300,
 };
 

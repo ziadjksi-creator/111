@@ -78,12 +78,12 @@ describe('zoom', () => {
   it('arms after a hold, then follows the pinch spread, then ends', () => {
     const g = new GestureRecognizer();
     const ev: ReturnType<GestureRecognizer['update']> = [];
-    for (let t = 0; t < 400; t += 50) ev.push(...g.update(t, hand(0.5, 0.7, ZOOM, 0.5)));
+    for (let t = 0; t < 250; t += 50) ev.push(...g.update(t, hand(0.5, 0.7, ZOOM, 0.5)));
     expect(ev).toEqual([]); // still arming
-    ev.push(...g.update(400, hand(0.5, 0.7, ZOOM, 0.5)));
+    ev.push(...g.update(250, hand(0.5, 0.7, ZOOM, 0.5)));
     expect(ev[0]).toMatchObject({ type: 'zoom' });
     let last = 1;
-    for (let t = 450; t < 1500; t += 50) {
+    for (let t = 300; t < 1500; t += 50) {
       for (const e of g.update(t, hand(0.5, 0.7, ZOOM, 1.0))) if (e.type === 'zoom') last = e.factor;
     }
     expect(last).toBeGreaterThan(1.8); // spread to 2x the starting gap

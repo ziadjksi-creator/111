@@ -73,24 +73,21 @@ dialog.toc { width: min(92vw, 480px); max-height: 80vh; }
 .upd { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: rgba(74,144,217,.14); border: 1px solid rgba(74,144,217,.4); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .auto { display: block; font-size: 12px; opacity: .65; margin: 2px 0 6px; }
 
-/* hand control */
+/* hand control: no preview. Only a tiny dot (tap = stop) shows that the camera is on. */
 .hand-box {
   position: absolute;
-  inset-inline-start: 10px;
-  bottom: 14px;
-  width: 96px;
-  height: 72px;
+  inset-inline-start: 8px;
+  bottom: 8px;
+  width: 18px;
+  height: 18px;
   padding: 0;
-  border: 2px solid #888;
-  border-radius: 10px;
-  overflow: hidden;
-  background: #000;
-  opacity: 0.8;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  background: #e53935;
+  opacity: 0.75;
   z-index: 25;
 }
-.hand-box.seen { border-color: #3ddc84; }
+.hand-box.seen { background: #3ddc84; }
 .hand-box[hidden] { display: none; }
-.hand-preview { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; pointer-events: none; }
-.hand-dot { position: absolute; top: 4px; inset-inline-end: 4px; width: 8px; height: 8px; border-radius: 50%; background: #e53935; z-index: 2; }
-.hand-box.seen .hand-dot { background: #3ddc84; }
+.hand-feed { position: fixed; left: -9999px; top: 0; width: 160px; height: 120px; pointer-events: none; }
 #r-hand.on { background: rgba(61, 220, 132, 0.35); }
