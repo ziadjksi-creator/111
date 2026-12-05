@@ -10,7 +10,8 @@ export type Hand = readonly Pt[];
 export type GestureEvent =
   | { type: 'swipe'; dir: 'left' | 'right' }
   | { type: 'zoom'; factor: number; focal: Pt } // factor = multiplier relative to the zoom when the pinch pose began
-  | { type: 'zoom-end' };
+  | { type: 'zoom-end' }
+  | { type: 'menu' }; // two fingers (V sign) held: show/hide the reader toolbars
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -33,7 +34,7 @@ export function palmCenter(h: Hand): Pt {
   return { x: ids.reduce((s, i) => s + h[i].x, 0) / ids.length, y: ids.reduce((s, i) => s + h[i].y, 0) / ids.length };
 }
 
-export type Pose = 'open' | 'pinch' | 'other';
+export type Pose = 'open' | 'pinch' | 'two' | 'other';
 
 /** open = four fingers up (swipe pose); pinch = thumb+index free, middle/ring/pinky curled (zoom pose). */
 export function poseOf(h: Hand): Pose {
@@ -42,6 +43,7 @@ export function poseOf(h: Hand): Pose {
   const ring = extended(h, 'ring');
   const pinky = extended(h, 'pinky');
   if (idx && mid && ring && pinky) return 'open';
+  if (idx && mid && !ring && !pinky) return 'two';
   if (idx && !mid && !ring && !pinky) return 'pinch';
   return 'other';
 }
@@ -60,6 +62,8 @@ export interface GestureOptions {
   cooldownMs: number;
   /** The zoom pose must be held this long before zooming starts (avoids accidents). */
   zoomArmMs: number;
+  /** How long the two-finger (V) pose is held to show/hide the toolbars. */
+  menuHoldMs: number;
   /** Frames without a hand before an active zoom ends. */
   lostMs: number;
 }
@@ -69,6 +73,7 @@ export const DEFAULTS: GestureOptions = {
   swipeWindowMs: 450,
   cooldownMs: 700,
   zoomArmMs: 250,
+  menuHoldMs: 600,
   lostMs: 300,
 };
 
@@ -82,6 +87,8 @@ export class GestureRecognizer {
   private trail: Sample[] = [];
   private lastSwipe = -Infinity;
   private armedSince = -1;
+  private twoSince = -1;
+  private menuFired = false;
   private zoomBase = 0;
   private zoomActive = false;
   private lastSeen = -Infinity;
@@ -97,6 +104,8 @@ export class GestureRecognizer {
     if (!hand) {
       this.trail = [];
       this.armedSince = -1;
+      this.twoSince = -1;
+      this.menuFired = false;
       if (this.zoomActive && t - this.lastSeen > this.opt.lostMs) this.endZoom(out);
       return out;
     }
@@ -127,6 +136,18 @@ export class GestureRecognizer {
     this.armedSince = -1;
     if (this.zoomActive) this.endZoom(out);
 
+    if (pose === 'two') {
+      this.trail = [];
+      if (this.twoSince < 0) this.twoSince = t;
+      if (!this.menuFired && t - this.twoSince >= this.opt.menuHoldMs) {
+        this.menuFired = true; // once per hold: drop the pose and raise it again for another toggle
+        out.push({ type: 'menu' });
+      }
+      return out;
+    }
+    this.twoSince = -1;
+    this.menuFired = false;
+
     if (pose === 'open') {
       const c = palmCenter(hand);
       this.trail.push({ t, p: c });
@@ -150,6 +171,8 @@ export class GestureRecognizer {
   reset(): void {
     this.trail = [];
     this.armedSince = -1;
+    this.twoSince = -1;
+    this.menuFired = false;
     this.zoomActive = false;
   }
 

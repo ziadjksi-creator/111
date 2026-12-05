@@ -453,7 +453,7 @@ export class PageCurl {
     const el = this.canvas;
     let start: { x: number; y: number; t: number } | null = null;
     let samples: { x: number; t: number }[] = [];
-    let pinch: { d0: number; z0: number } | null = null;
+    let pinch: { d0: number; z0: number; t: number; moved: boolean } | null = null;
     let pan: { x: number; y: number } | null = null;
     const span = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
 
@@ -464,7 +464,7 @@ export class PageCurl {
         if (e.touches.length === 2) {
           start = null;
           this.settle();
-          pinch = { d0: span(e.touches), z0: this.zoom };
+          pinch = { d0: span(e.touches), z0: this.zoom, t: performance.now(), moved: false };
           return;
         }
         if (e.touches.length !== 1) {
@@ -485,6 +485,7 @@ export class PageCurl {
           e.preventDefault();
           const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
           const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          if (Math.abs(span(e.touches) - pinch.d0) > 24) pinch.moved = true;
           this.setZoom(pinch.z0 * (span(e.touches) / pinch.d0), { x: cx, y: cy });
           return;
         }
@@ -517,7 +518,11 @@ export class PageCurl {
       { passive: false },
     );
     const end = (e: TouchEvent) => {
-      if (e.touches.length === 0) pinch = null;
+      if (e.touches.length === 0 && pinch) {
+        // a quick two-finger tap (no spreading) = show/hide the toolbars; a tap on the page would turn it instead
+        if (!pinch.moved && performance.now() - pinch.t < 350) this.hooks.onTap('center');
+        pinch = null;
+      }
       pan = null;
       const s = start;
       start = null;
@@ -530,7 +535,7 @@ export class PageCurl {
         if (dt < 500 && Math.hypot(x - s.x, y - s.y) < 14) {
           const rect = el.getBoundingClientRect();
           const rx = (s.x - rect.left) / rect.width;
-          this.hooks.onTap(rx < 1 / 3 ? 'left' : rx > 2 / 3 ? 'right' : 'center');
+          this.hooks.onTap(rx < 0.27 ? 'left' : rx > 0.73 ? 'right' : 'center');
         }
         return;
       }

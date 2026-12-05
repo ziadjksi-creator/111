@@ -317,7 +317,7 @@ export class ReaderView {
       btn.classList.add('on');
       void this.settings.set('gesture.used', '1');
       if (!silent)
-        this.toast('كف مفتوحة تتحرك بسرعة لتقليب الصفحة. للزوم: السبابة والإبهام بس (الباقي مقفول) ثانية ثم افردهم أو قرّبهم');
+        this.toast('كف مفتوحة بسرعة = تقليب. سبابة+إبهام ثانية ثم افردهم = زوم. سبابة+وسطى (علامة V) نص ثانية = إظهار/إخفاء الأدوات');
     } catch (e) {
       this.handWanted = false;
       this.cam?.stop();
@@ -342,6 +342,8 @@ export class ReaderView {
       // hand moving to the user's left turns forward in an LTR book; the other way in an RTL book
       if ((e.dir === 'left') !== reader.flip.rtl) reader.next();
       else reader.prev();
+    } else if (e.type === 'menu') {
+      void this.setImmersive(!this.immersive);
     } else if (e.type === 'zoom') {
       if (this.zoomBase === 0) this.zoomBase = reader.zoomLevel;
       const cx = e.focal.x * window.innerWidth;

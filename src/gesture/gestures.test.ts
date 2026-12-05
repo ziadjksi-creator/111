@@ -30,12 +30,14 @@ function hand(cx: number, cy: number, fingers: [boolean, boolean, boolean, boole
 }
 
 const OPEN: [boolean, boolean, boolean, boolean] = [true, true, true, true];
+const TWO: [boolean, boolean, boolean, boolean] = [true, true, false, false];
 const ZOOM: [boolean, boolean, boolean, boolean] = [true, false, false, false];
 
 describe('poses', () => {
   it('recognises open hand and pinch pose', () => {
     expect(poseOf(hand(0.5, 0.7, OPEN))).toBe('open');
     expect(poseOf(hand(0.5, 0.7, ZOOM))).toBe('pinch');
+    expect(poseOf(hand(0.5, 0.7, TWO))).toBe('two');
     expect(poseOf(hand(0.5, 0.7, [false, false, false, false]))).toBe('other');
   });
   it('measures in palm units (distance from camera does not matter)', () => {
@@ -95,5 +97,25 @@ describe('zoom', () => {
     for (let t = 0; t <= 600; t += 50) g.update(t, hand(0.5, 0.7, ZOOM, 0.5));
     expect(g.update(700, null)).toEqual([]);
     expect(g.update(1000, null)).toEqual([{ type: 'zoom-end' }]);
+  });
+});
+
+describe('menu (V sign)', () => {
+  it('fires once after the hold, not before, and again only after the pose is released', () => {
+    const g = new GestureRecognizer();
+    const ev: ReturnType<GestureRecognizer['update']> = [];
+    for (let t = 0; t < 550; t += 50) ev.push(...g.update(t, hand(0.5, 0.7, TWO)));
+    expect(ev).toEqual([]);
+    for (let t = 550; t < 2000; t += 50) ev.push(...g.update(t, hand(0.5, 0.7, TWO)));
+    expect(ev).toEqual([{ type: 'menu' }]);
+    g.update(2050, hand(0.5, 0.7, OPEN));
+    const again: ReturnType<GestureRecognizer['update']> = [];
+    for (let t = 2100; t < 2900; t += 50) again.push(...g.update(t, hand(0.5, 0.7, TWO)));
+    expect(again).toEqual([{ type: 'menu' }]);
+  });
+  it('a V sign never swipes or zooms', () => {
+    const g = new GestureRecognizer();
+    const ev = [0.2, 0.4, 0.6, 0.8].flatMap((x, i) => g.update(i * 60, hand(x, 0.7, TWO)));
+    expect(ev).toEqual([]);
   });
 });
