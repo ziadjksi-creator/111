@@ -119,3 +119,79 @@ describe('UpdateService', () => {
     expect(describeError(new Error('boom'))).toBe('boom');
   });
 });
+
+describe('hands-off flow (runAutomatic)', () => {
+  it('checks, downloads and installs by itself when the app is idle', async () => {
+    const api = fakeApi(info('0.9.0'));
+    const svc = new UpdateService(api, settings, '0.8.0', () => t);
+    await svc.runAutomatic(() => true);
+    expect(api.calls).toEqual(['check', 'download', 'install']);
+    expect(svc.current.phase).toBe('installing');
+  });
+
+  it('downloads but postpones the install while a book is open, then installs when you stop reading', async () => {
+    const api = fakeApi(info('0.9.0'));
+    const svc = new UpdateService(api, settings, '0.8.0', () => t);
+    await svc.runAutomatic(() => false);
+    expect(api.calls).toEqual(['check', 'download']);
+    expect(svc.current.phase).toBe('ready');
+    await svc.autoInstall(() => true);
+    expect(api.calls).toEqual(['check', 'download', 'install']);
+  });
+
+  it('does not install by itself when automatic updates are switched off', async () => {
+    await settings.set('update.auto', '0');
+    const api = fakeApi(info('0.9.0'));
+    const svc = new UpdateService(api, settings, '0.8.0', () => t);
+    await svc.runAutomatic(() => true);
+    expect(api.calls).toEqual([]);
+  });
+
+  it('asks again for a pending update at the next start (no 6 h quiet period while an update is waiting)', async () => {
+    const api = fakeApi(info('0.9.0'));
+    await new UpdateService(api, settings, '0.8.0', () => t).runAutomatic(() => false);
+    const api2 = fakeApi(info('0.9.0'));
+    t += 60_000; // one minute later, new app start
+    await new UpdateService(api2, settings, '0.8.0', () => t).runAutomatic(() => true);
+    expect(api2.calls).toEqual(['check', 'download', 'install']);
+  });
+
+  it('keeps the 6 h quiet period when already up to date', async () => {
+    const api = fakeApi(info('0.8.0'));
+    const svc = new UpdateService(api, settings, '0.8.0', () => t);
+    await svc.runAutomatic(() => true);
+    await svc.runAutomatic(() => true);
+    expect(api.calls).toEqual(['check']);
+  });
+
+  it('after the user allowed installs and came back, installs without another tap', async () => {
+    let first = true;
+    const api = fakeApi(info('0.9.0'), {
+      install: vi.fn(async () => (first ? ((first = false), { status: 'needs_permission' as const }) : { status: 'started' as const })),
+    });
+    const svc = new UpdateService(api, settings, '0.8.0', () => t);
+    await svc.runAutomatic(() => true);
+    expect(svc.current.phase).toBe('needs_permission');
+    await svc.runAutomatic(() => true); // app resumed
+    expect(svc.current.phase).toBe('installing');
+  });
+
+  it('a failed install shows the reason and is not retried in a loop', async () => {
+    let cb: ((e: { status: string; code: number; message: string }) => void) | undefined;
+    const api = fakeApi(info('0.9.0'), {
+      addListener: vi.fn(async (ev: string, f: never) => {
+        if (ev === 'installResult') cb = f;
+        return { remove: async () => undefined };
+      }) as never,
+    });
+    const svc = new UpdateService(api, settings, '0.8.0', () => t);
+    await svc.runAutomatic(() => true);
+    await Promise.resolve();
+    cb?.({ status: 'failure', code: 5, message: 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' });
+    expect(svc.current.phase).toBe('error');
+    expect(svc.current.error).toMatch(/توقيع/);
+    const calls = api.calls.length;
+    await svc.autoInstall(() => true);
+    expect(api.calls.length).toBe(calls);
+  });
+});

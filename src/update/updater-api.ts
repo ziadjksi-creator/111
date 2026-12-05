@@ -17,7 +17,7 @@ export interface UpdaterApi {
   /** Hands the verified APK to the system installer. */
   install(): Promise<{ status: 'started' | 'needs_permission' }>;
   addListener(event: 'downloadProgress', cb: (e: { done: number; total: number }) => void): Promise<{ remove(): Promise<void> }>;
-  addListener(event: 'installResult', cb: (e: { status: string; message: string }) => void): Promise<{ remove(): Promise<void> }>;
+  addListener(event: 'installResult', cb: (e: { status: string; code: number; message: string }) => void): Promise<{ remove(): Promise<void> }>;
 }
 
 export const SafhaUpdater = registerPlugin<UpdaterApi>('SafhaUpdater');

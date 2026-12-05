@@ -62,6 +62,7 @@ public class SafhaUpdaterPlugin extends Plugin {
                     }
                     JSObject r = new JSObject();
                     r.put("status", status == PackageInstaller.STATUS_SUCCESS ? "success" : "failure");
+                    r.put("code", status);
                     r.put("message", String.valueOf(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)));
                     notifyListeners("installResult", r);
                 }
@@ -97,6 +98,18 @@ public class SafhaUpdaterPlugin extends Plugin {
         c.setUseCaches(false);
         c.setRequestProperty("Accept-Encoding", "identity");
         return c;
+    }
+
+    private static String sha256Of(File f) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte b : md.digest()) hex.append(String.format("%02x", b));
+        return hex.toString();
     }
 
     @PluginMethod
@@ -149,6 +162,14 @@ public class SafhaUpdaterPlugin extends Plugin {
                 try {
                     final long expectedSize = info.getLong("size");
                     final String expectedSha = info.getString("sha256").toLowerCase();
+                    // Already downloaded (e.g. install was postponed while reading): reuse it after re-verifying.
+                    File existing = apkFile();
+                    if (existing.exists() && existing.length() == expectedSize && sha256Of(existing).equals(expectedSha)) {
+                        JSObject r = new JSObject();
+                        r.put("size", expectedSize);
+                        call.resolve(r);
+                        return;
+                    }
                     c = open("safha.apk");
                     int code = c.getResponseCode();
                     if (code != 200) throw new IOException("HTTP " + code);

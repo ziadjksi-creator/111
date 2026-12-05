@@ -3,6 +3,7 @@ import type { Book, BooksRepo } from '../db/books-repo';
 import type { ProgressRepo, SessionHandle } from '../db/progress-repo';
 import type { SettingsRepo } from '../db/settings-repo';
 import type { FilesApi } from '../files/plugin';
+import type { CoversRepo } from '../db/covers-repo';
 import { HandCamera, describeCameraError } from '../gesture/hand-camera';
 import type { GestureEvent } from '../gesture/gestures';
 import { PdfReader, type PageFilter, type TocEntry, type ViewMode } from './pdf-reader';
@@ -49,6 +50,7 @@ export class ReaderView {
     private readonly settings: SettingsRepo,
     private readonly progress: ProgressRepo,
     private readonly onClosed: () => void,
+    private readonly covers?: CoversRepo,
   ) {}
 
   async open(book: Book): Promise<void> {
@@ -112,6 +114,7 @@ export class ReaderView {
       reader.resetStats();
       await this.startReading(book, reader, root);
       if ((await this.settings.get('gesture.used', '0')) === '1') this.warmUpHand(root);
+      void this.ensureCover(book, reader);
       console.info(`reader ready in ${Math.round(performance.now() - t0)}ms (${reader.numPages} pages)`);
     } catch (e) {
       const name = (e as { name?: string }).name ?? '';
@@ -123,6 +126,19 @@ export class ReaderView {
             : `مقدرتش أفتح الملف: ${e instanceof Error ? e.message : String(e)}`;
       msg.textContent = text;
       msg.classList.add('err');
+    }
+  }
+
+  /** First time a book is opened: keep its first page as the library cover (never blocks reading). */
+  private async ensureCover(book: Book, reader: PdfReader): Promise<void> {
+    if (!this.covers) return;
+    try {
+      if (await this.covers.has(book.id)) return;
+      await new Promise((r) => window.setTimeout(r, 1200)); // let the first page paint first
+      if (this.closing || this.reader !== reader) return;
+      await this.covers.save(book.id, await reader.coverJpeg());
+    } catch {
+      /* a missing cover just falls back to the generated placeholder */
     }
   }
 

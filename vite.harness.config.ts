@@ -1,8 +1,14 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   root: 'test/harness',
   base: './',
   publicDir: '../../public',
-  build: { outDir: '/tmp/harness-dist', emptyOutDir: true, target: 'es2022' },
+  build: {
+    outDir: '/tmp/harness-dist',
+    emptyOutDir: true,
+    target: 'es2022',
+    rollupOptions: { input: { main: resolve('test/harness/index.html'), library: resolve('test/harness/library.html') } },
+  },
 });

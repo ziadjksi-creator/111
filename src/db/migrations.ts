@@ -76,6 +76,16 @@ CREATE TABLE settings (
 );
 `,
   },
+  {
+    version: 2,
+    sql: `
+CREATE TABLE covers (
+  book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+  data TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+`,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

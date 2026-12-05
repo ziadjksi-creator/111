@@ -144,6 +144,23 @@ export class PdfReader {
 
   // ---------- public API ----------
 
+  /** First page as a small JPEG data URL (library cover). */
+  async coverJpeg(width = 280): Promise<string> {
+    const page = await this.pdf.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: width / base.width });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(vp.width);
+    canvas.height = Math.ceil(vp.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no canvas');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: vp, canvas } as never).promise;
+    page.cleanup();
+    return canvas.toDataURL('image/jpeg', 0.72);
+  }
+
   get numPages(): number {
     return this.pdf.numPages;
   }

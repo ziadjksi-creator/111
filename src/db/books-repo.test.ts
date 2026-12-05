@@ -45,18 +45,18 @@ describe('migrations', () => {
     await repo.upsertFromPick(file('a.pdf'), 'fp-a', 1);
     await runMigrations(db, [
       ...(await import('./migrations')).MIGRATIONS,
-      { version: 2, sql: 'ALTER TABLE books ADD COLUMN extra TEXT;' },
+      { version: LATEST_SCHEMA_VERSION + 1, sql: 'ALTER TABLE books ADD COLUMN extra TEXT;' },
     ]);
-    expect(await currentSchemaVersion(db)).toBe(2);
+    expect(await currentSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION + 1);
     expect(await repo.listBooks()).toHaveLength(1);
   });
 
   it('rolls back a failing migration entirely', async () => {
     const { MIGRATIONS } = await import('./migrations');
     await expect(
-      runMigrations(db, [...MIGRATIONS, { version: 2, sql: 'CREATE TABLE t2 (a INTEGER);\nCREATE TABLE t2 (a INTEGER);' }]),
+      runMigrations(db, [...MIGRATIONS, { version: LATEST_SCHEMA_VERSION + 1, sql: 'CREATE TABLE t2 (a INTEGER);\nCREATE TABLE t2 (a INTEGER);' }]),
     ).rejects.toThrow();
-    expect(await currentSchemaVersion(db)).toBe(1);
+    expect(await currentSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
     const t = await db.all("SELECT name FROM sqlite_master WHERE name='t2'");
     expect(t).toHaveLength(0);
   });

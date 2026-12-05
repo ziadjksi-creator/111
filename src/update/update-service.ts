@@ -23,6 +23,24 @@ export interface UpdateState {
   error?: string;
 }
 
+/** PackageInstaller.STATUS_* -> a message a person can act on. */
+export function describeInstallFailure(code: number, message: string): string {
+  switch (code) {
+    case 3:
+      return 'التثبيت اتلغى. دوس «تثبيت» تاني ووافق.';
+    case 2:
+      return 'أندرويد حجب التثبيت (غالبًا Play Protect أو إعدادات الأمان). اسمح بالتثبيت من «صفحة» وجرّب تاني.';
+    case 5:
+      return 'النسخة الجديدة متوقّعة بمفتاح توقيع مختلف عن اللي مثبّت. لازم تتثبّت يدويًا مرة.';
+    case 6:
+      return 'مساحة التخزين مش كفاية لتثبيت التحديث.';
+    case 7:
+      return 'النسخة الجديدة مش متوافقة مع جهازك.';
+    default:
+      return `فشل التثبيت (${code}): ${message}`;
+  }
+}
+
 export function describeError(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/unable to resolve|timeout|timed out|network|connect|failed to connect|unknownhost/i.test(m)) return 'مفيش نت دلوقتي، هحاول تاني بعدين';
@@ -44,7 +62,20 @@ export class UpdateService {
     private readonly settings: SettingsRepo,
     private readonly currentVersion: string,
     private readonly now: () => number = Date.now,
-  ) {}
+  ) {
+    // Outcome of a system install (the app is normally killed on success, so only failures matter here).
+    void this.api
+      .addListener('installResult', (e) => {
+        if (e.status === 'success') return;
+        const info = this.state.info;
+        this.autoBlocked = true; // never loop: a failed install waits for the user (or the next app start)
+        this.set({ phase: 'error', info, error: describeInstallFailure(e.code, e.message) });
+      })
+      .catch(() => undefined);
+  }
+
+  /** Set after a failed install so the automatic flow does not retry in a loop. */
+  private autoBlocked = false;
 
   get current(): UpdateState {
     return this.state;
@@ -81,11 +112,13 @@ export class UpdateService {
     try {
       this.set({ phase: 'checking' });
       const info = await this.api.check();
-      await this.settings.set('update.lastCheck', String(this.now()));
       if (!isNewer(info, this.currentVersion)) {
+        await this.settings.set('update.lastCheck', String(this.now()));
         this.set({ phase: 'idle' });
         return false;
       }
+      // a newer build is waiting: do NOT start the 6 h quiet period, so it is picked up again at the next start
+      // even if the installation had to be postponed (e.g. you were reading)
       this.set({ phase: 'downloading', info, done: 0, total: info.size });
       return true;
     } catch (e) {
@@ -125,5 +158,26 @@ export class UpdateService {
     } catch (e) {
       this.set({ phase: 'error', info, error: describeError(e) });
     }
+  }
+
+  /**
+   * The hands-off part: once a verified update is ready, install it by itself as soon as `canInstallNow()` says
+   * the app is idle (not while reading). Also resumes after the user came back from the "allow installs" screen.
+   */
+  async autoInstall(canInstallNow: () => boolean): Promise<void> {
+    if (this.autoBlocked || !(await this.autoEnabled())) return;
+    const ph = this.state.phase;
+    if ((ph === 'ready' || ph === 'needs_permission') && canInstallNow()) await this.install();
+  }
+
+  /** Whole automatic cycle: check (throttled) -> download -> install when idle. Every failure stays silent. */
+  async runAutomatic(canInstallNow: () => boolean): Promise<void> {
+    const ph = this.state.phase;
+    if (ph === 'downloading' || ph === 'installing') return;
+    if (ph === 'ready' || ph === 'needs_permission') return this.autoInstall(canInstallNow);
+    if (await this.checkIfDue()) {
+      if (this.state.phase === 'downloading') await this.download();
+    }
+    await this.autoInstall(canInstallNow);
   }
 }
