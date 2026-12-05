@@ -136,7 +136,9 @@ export class HandCamera {
     const started = performance.now();
     const done = () => {
       if (!this.running) return;
-      this.timer = window.setTimeout(() => this.tick(), Math.max(0, FRAME_MS - (performance.now() - started)));
+      // adaptive: leave the main thread idle about as long as the model took, so page rendering and taps stay smooth
+      const took = performance.now() - started;
+      this.timer = window.setTimeout(() => this.tick(), Math.max(FRAME_MS - took, Math.min(took, 120)));
     };
     if (this.video.readyState < 2) return done();
     this.hands.send({ image: this.video }).then(done, done);

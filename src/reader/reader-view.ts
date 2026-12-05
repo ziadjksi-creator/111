@@ -113,7 +113,6 @@ export class ReaderView {
       if (reader.viewMode === 'paged') await this.setImmersive(true); // the page is the whole screen
       reader.resetStats();
       await this.startReading(book, reader, root);
-      if ((await this.settings.get('gesture.used', '0')) === '1') this.warmUpHand(root);
       void this.ensureCover(book, reader);
       console.info(`reader ready in ${Math.round(performance.now() - t0)}ms (${reader.numPages} pages)`);
     } catch (e) {
@@ -295,17 +294,6 @@ export class ReaderView {
 
   // ---------- hand control (camera, on-device) ----------
 
-  /** Used the feature before: load the model quietly (camera stays OFF) so the next start is quick. */
-  private warmUpHand(root: HTMLElement): void {
-    window.setTimeout(() => {
-      if (this.closing || !this.root) return;
-      const box = root.querySelector('#r-handbox') as HTMLElement | null;
-      if (!box) return;
-      this.ensureCam(box);
-      void this.cam?.prepare().catch(() => undefined);
-    }, 1500);
-  }
-
   private ensureCam(box: HTMLElement): void {
     if (this.cam) return;
     this.cam = new HandCamera(box);
@@ -477,19 +465,26 @@ export class ReaderView {
     window.clearInterval(this.tickTimer);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.handWanted = false;
-    this.cam?.dispose();
+    const cam = this.cam;
     this.cam = null;
-    if (this.reader && this.book) {
+    const reader = this.reader;
+    const book = this.book;
+    if (cam) cam.stop(); // cheap: just stops the loop + camera; the model is freed later
+    if (reader && book) {
       this.dirty = true;
       await this.saveNow();
-      if (this.session) await this.progress.updateSession(this.session.id, this.reader.page, this.activeSeconds, Date.now(), true).catch(() => undefined);
+      if (this.session) await this.progress.updateSession(this.session.id, reader.page, this.activeSeconds, Date.now(), true).catch(() => undefined);
     }
     if (this.immersive) await this.setImmersive(false);
     if (fromButton && history.state?.reader) history.back(); // pops our entry; our popstate listener is already removed
-    await this.reader?.destroy();
+    // show the library right away; the heavy teardown happens after the screen has painted
     this.reader = null;
     this.root?.remove();
     this.root = null;
     this.onClosed();
+    window.setTimeout(() => {
+      cam?.dispose();
+      void reader?.destroy().catch(() => undefined);
+    }, 150);
   }
 }
