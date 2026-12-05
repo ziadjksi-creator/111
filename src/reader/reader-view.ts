@@ -3,6 +3,8 @@ import type { Book, BooksRepo } from '../db/books-repo';
 import type { ProgressRepo, SessionHandle } from '../db/progress-repo';
 import type { SettingsRepo } from '../db/settings-repo';
 import type { FilesApi } from '../files/plugin';
+import { HandCamera, describeCameraError } from '../gesture/hand-camera';
+import type { GestureEvent } from '../gesture/gestures';
 import { PdfReader, type PageFilter, type TocEntry, type ViewMode } from './pdf-reader';
 
 const esc = (s: string) =>
@@ -27,8 +29,16 @@ export class ReaderView {
   private tickTimer = 0;
   private activeSeconds = 0;
   private dirty = false;
+  private cam: HandCamera | null = null;
+  private handWanted = false;
+  private zoomBase = 0;
   private readonly onVisibility = () => {
-    if (document.hidden) void this.saveNow();
+    if (document.hidden) {
+      void this.saveNow();
+      this.cam?.stop(); // the camera is never on while the app is in the background
+    } else if (this.handWanted) {
+      void this.startHand(true);
+    }
   };
   private readonly onPop = () => void this.close(false);
 
@@ -50,6 +60,7 @@ export class ReaderView {
         <button id="r-close" aria-label="رجوع">→</button>
         <div class="r-title">${esc(book.title)}</div>
         <button id="r-toc" aria-label="الفهرس">☰</button>
+        <button id="r-hand" aria-label="التحكم بحركة اليد">🖐</button>
         <button id="r-dir" aria-label="اتجاه تقليب الصفحات">⇄</button>
         <button id="r-mode" aria-label="وضع العرض">⇅</button>
         <button id="r-zout" aria-label="تصغير">−</button>
@@ -61,6 +72,7 @@ export class ReaderView {
       </div>
       <div class="r-body"><div class="r-scroller" id="r-scroller"></div><div class="r-msg" id="r-msg">جاري التحميل…</div></div>
       <button id="r-back" class="r-back" hidden></button>
+      <button id="r-handbox" class="hand-box" aria-label="إيقاف الكاميرا" hidden><span class="hand-dot"></span></button>
       <pre id="r-statsbox" dir="ltr" hidden></pre>
       <div class="bar bottom">
         <input id="r-slider" type="range" min="1" max="1" value="1" />
@@ -202,6 +214,8 @@ export class ReaderView {
   private bindStatic(root: HTMLElement): void {
     const q = <T extends HTMLElement>(id: string) => root.querySelector(`#${id}`) as T;
     q('r-close').addEventListener('click', () => void this.close(true));
+    q('r-hand').addEventListener('click', () => void this.toggleHand());
+    q('r-handbox').addEventListener('click', () => this.stopHand());
     q('r-toc').hidden = true;
     q('r-toc').addEventListener('click', () => this.showToc());
     q('r-dir').addEventListener('click', async () => {
@@ -260,6 +274,70 @@ export class ReaderView {
       }
       else void this.setImmersive(!this.immersive);
     };
+  }
+
+  // ---------- hand control (camera, on-device) ----------
+
+  private async toggleHand(): Promise<void> {
+    if (this.handWanted) return this.stopHand();
+    this.handWanted = true;
+    await this.startHand(false);
+  }
+
+  private async startHand(silent: boolean): Promise<void> {
+    const box = this.root?.querySelector('#r-handbox') as HTMLElement | null;
+    const btn = this.root?.querySelector('#r-hand') as HTMLElement | null;
+    if (!box || !btn) return;
+    if (!this.cam) {
+      this.cam = new HandCamera(box);
+      this.cam.onGesture = (e) => this.onGesture(e);
+      this.cam.onPresence = (p) => box.classList.toggle('seen', p);
+    }
+    try {
+      if (!silent) this.toast('بشغّل الكاميرا… (الصورة بتتحلل على الموبايل ومش بتتحفظ ولا بتتبعت)');
+      await this.cam.start();
+      if (!this.handWanted) return this.cam.stop();
+      box.hidden = false;
+      btn.classList.add('on');
+      if (!silent)
+        this.toast('كف مفتوحة تتحرك بسرعة لتقليب الصفحة. للزوم: السبابة والإبهام بس (الباقي مقفول) ثانية ثم افردهم أو قرّبهم');
+    } catch (e) {
+      this.handWanted = false;
+      this.cam.stop();
+      box.hidden = true;
+      btn.classList.remove('on');
+      this.toast(describeCameraError(e));
+    }
+  }
+
+  private stopHand(): void {
+    this.handWanted = false;
+    this.cam?.stop();
+    const box = this.root?.querySelector('#r-handbox') as HTMLElement | null;
+    if (box) box.hidden = true;
+    this.root?.querySelector('#r-hand')?.classList.remove('on');
+  }
+
+  private onGesture(e: GestureEvent): void {
+    const reader = this.reader;
+    if (!reader) return;
+    if (e.type === 'swipe') {
+      // hand moving to the user's left turns forward in an LTR book; the other way in an RTL book
+      if ((e.dir === 'left') !== reader.flip.rtl) reader.next();
+      else reader.prev();
+    } else if (e.type === 'zoom') {
+      if (this.zoomBase === 0) this.zoomBase = reader.zoomLevel;
+      const cx = e.focal.x * window.innerWidth;
+      const cy = e.focal.y * window.innerHeight;
+      const scroller = this.root?.querySelector('#r-scroller') as HTMLElement | null;
+      if (reader.viewMode === 'paged' || !scroller) reader.setZoom(this.zoomBase * e.factor, { x: cx, y: cy });
+      else {
+        const r = scroller.getBoundingClientRect();
+        reader.setZoom(this.zoomBase * e.factor, { x: cx - r.left, y: cy - r.top });
+      }
+    } else {
+      this.zoomBase = 0;
+    }
   }
 
   /** Jumps and remembers where we came from so one tap returns. */
@@ -363,6 +441,9 @@ export class ReaderView {
     window.clearTimeout(this.jumpBackTimer);
     window.clearInterval(this.tickTimer);
     document.removeEventListener('visibilitychange', this.onVisibility);
+    this.handWanted = false;
+    this.cam?.stop();
+    this.cam = null;
     if (this.reader && this.book) {
       this.dirty = true;
       await this.saveNow();

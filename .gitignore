@@ -18,3 +18,4 @@ android/app/src/main/res/xml/config.xml
 keystore.properties
 !debug.keystore
 public/pdfjs/
+public/mediapipe/

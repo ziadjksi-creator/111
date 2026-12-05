@@ -154,7 +154,7 @@ export class PdfReader {
     return this.mode;
   }
   get zoomLevel(): number {
-    return this.zoom;
+    return this.curl ? this.curl.zoomLevel : this.zoom;
   }
 
   setFilter(filter: PageFilter): void {
@@ -264,6 +264,11 @@ export class PdfReader {
 
   /** Zoom relative to the fit-width size. focal is in scroller-viewport coordinates. */
   setZoom(zoom: number, focal?: { x: number; y: number }): void {
+    if (this.curl) {
+      this.curl.setZoom(zoom, focal); // paged mode: focal is in client coordinates
+      this.onZoomChange?.(this.curl.zoomLevel);
+      return;
+    }
     if (this.mode === 'paged') return;
     const next = clampZoom(zoom);
     if (next === this.zoom) return;

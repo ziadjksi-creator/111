@@ -15,6 +15,7 @@ export const PAPER: Record<CurlFilter, string> = { none: '#ffffff', dark: '#1111
 const MAX_PIXELS = 3_500_000;
 const KEEP = 1; // sheets kept on each side of the current page
 const TURN_MS = 380;
+const MAX_ZOOM = 3;
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
@@ -50,6 +51,9 @@ export class PageCurl {
   private worst = 0;
   private lastFrame = 0;
   private renderMs: number[] = [];
+  private zoom = 1;
+  private tx = 0;
+  private ty = 0;
 
   constructor(
     private readonly host: HTMLElement,
@@ -92,8 +96,50 @@ export class PageCurl {
     this.invalidate();
   }
 
+  get zoomLevel(): number {
+    return this.zoom;
+  }
+
+  /**
+   * Zoom the page about a point (client coordinates). The sheet is not re-rendered: it is drawn at device resolution,
+   * so a moderate zoom stays sharp enough and stays instant. Turning a page resets it.
+   */
+  setZoom(z: number, focal?: { x: number; y: number }): void {
+    const next = Math.min(MAX_ZOOM, Math.max(1, z));
+    if (next === this.zoom) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const fx = focal ? focal.x - rect.left : this.W / 2;
+    const fy = focal ? focal.y - rect.top : this.H / 2;
+    // rect already includes the current transform, so convert the focal point back to unscaled canvas space
+    const ux = (fx - this.tx) / this.zoom;
+    const uy = (fy - this.ty) / this.zoom;
+    this.zoom = next;
+    this.tx = fx - ux * next;
+    this.ty = fy - uy * next;
+    this.applyView();
+  }
+
+  private panBy(dx: number, dy: number): void {
+    this.tx += dx;
+    this.ty += dy;
+    this.applyView();
+  }
+
+  private applyView(): void {
+    if (this.zoom <= 1.001) {
+      this.zoom = 1;
+      this.tx = this.ty = 0;
+    } else {
+      this.tx = Math.min(0, Math.max(this.W * (1 - this.zoom), this.tx));
+      this.ty = Math.min(0, Math.max(this.H * (1 - this.zoom), this.ty));
+    }
+    this.canvas.style.transformOrigin = '0 0';
+    this.canvas.style.transform = this.zoom === 1 ? '' : `translate(${this.tx}px, ${this.ty}px) scale(${this.zoom})`;
+  }
+
   /** Instant jump (no animation). */
   show(index: number): void {
+    this.setZoom(1);
     this.settle();
     this.cur = Math.min(this.numPages - 1, Math.max(0, index));
     this.prefetch();
@@ -126,6 +172,7 @@ export class PageCurl {
   }
 
   private turn(dir: 1 | -1): void {
+    this.setZoom(1);
     this.settle();
     const to = this.cur + dir;
     if (to < 0 || to >= this.numPages) return;
@@ -406,11 +453,20 @@ export class PageCurl {
     const el = this.canvas;
     let start: { x: number; y: number; t: number } | null = null;
     let samples: { x: number; t: number }[] = [];
+    let pinch: { d0: number; z0: number } | null = null;
+    let pan: { x: number; y: number } | null = null;
+    const span = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
 
     const toward = (dx: number) => (this.rtl ? -dx : dx); // + = moving right in page space
     el.addEventListener(
       'touchstart',
       (e) => {
+        if (e.touches.length === 2) {
+          start = null;
+          this.settle();
+          pinch = { d0: span(e.touches), z0: this.zoom };
+          return;
+        }
         if (e.touches.length !== 1) {
           start = null;
           return;
@@ -418,16 +474,29 @@ export class PageCurl {
         this.settle();
         start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now() };
         samples = [{ x: start.x, t: start.t }];
+        pan = this.zoom > 1 ? { x: start.x, y: start.y } : null;
       },
       { passive: true },
     );
     el.addEventListener(
       'touchmove',
       (e) => {
+        if (pinch && e.touches.length === 2) {
+          e.preventDefault();
+          const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          this.setZoom(pinch.z0 * (span(e.touches) / pinch.d0), { x: cx, y: cy });
+          return;
+        }
         if (!start || e.touches.length !== 1) return;
         e.preventDefault();
         const x = e.touches[0].clientX;
         const y = e.touches[0].clientY;
+        if (pan) {
+          this.panBy(x - pan.x, y - pan.y); // zoomed in: a drag moves the page instead of turning it
+          pan = { x, y };
+          return;
+        }
         const dx = toward(x - start.x);
         const dy = y - start.y;
         samples.push({ x, t: performance.now() });
@@ -448,6 +517,8 @@ export class PageCurl {
       { passive: false },
     );
     const end = (e: TouchEvent) => {
+      if (e.touches.length === 0) pinch = null;
+      pan = null;
       const s = start;
       start = null;
       if (!s) return;
@@ -474,6 +545,8 @@ export class PageCurl {
     el.addEventListener('touchend', end);
     el.addEventListener('touchcancel', () => {
       start = null;
+      pinch = null;
+      pan = null;
       if (this.drag) this.run(this.drag.a, 0, 200);
     });
   }

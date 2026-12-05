@@ -16,3 +16,4 @@ Versions are from `package-lock.json` at Batch 0. Licenses to be re-verified by 
 | typescript (dev) | 6.0.3 | Apache-2.0 | https://github.com/microsoft/TypeScript |
 | eslint, @eslint/js (dev) | 10.16.0 / 10.0.1 | MIT | https://github.com/eslint/eslint |
 | typescript-eslint (dev) | 8.74.0 | MIT | https://github.com/typescript-eslint/typescript-eslint |
+| @mediapipe/hands (legacy MediaPipe Hands solution, incl. wasm + `hand_landmark_lite.tflite` model, bundled in `public/mediapipe`; runs on-device, no network) | 0.4.1675469240 | Apache-2.0 | https://github.com/google-ai-edge/mediapipe |

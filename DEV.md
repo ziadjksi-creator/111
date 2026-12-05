@@ -15,7 +15,7 @@ cd android && ./gradlew assembleDebug                             # APK في and
 
 ## فحص الخصوصية (لازم يطلع فاضي)
 ```
-bash scripts/check-permissions.sh android/app/build/outputs/apk/debug/app-debug.apk   # allowlist: INTERNET + REQUEST_INSTALL_PACKAGES only (self-updater)
+bash scripts/check-permissions.sh android/app/build/outputs/apk/debug/app-debug.apk   # allowlist: INTERNET + REQUEST_INSTALL_PACKAGES (self-updater) + CAMERA (optional hand control)
 ```
 أو `npm run check:permissions -- <path-to-apk>`.
 
