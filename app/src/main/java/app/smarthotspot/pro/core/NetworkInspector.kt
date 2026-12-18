@@ -98,7 +98,8 @@ class NetworkInspector(context: Context) {
             val f = (c.transportInfo as? WifiInfo)?.frequency ?: 0
             if (f > 0) return f
         }
-        return safe { wm.connectionInfo?.frequency } ?: 0
+        val legacy = safe { wm.connectionInfo?.frequency } ?: 0
+        return if (legacy > 0) legacy else 0 // -1 = hidden by the system
     }
 
     private inline fun <T> safe(block: () -> T): T? = try { block() } catch (_: Throwable) { null }

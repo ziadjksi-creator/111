@@ -252,9 +252,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (p.privateDnsActive && p.privateDnsHost != null) "DNS خاص: ${p.privateDnsHost}" else "تلقائي")
             set("power", if (p.powerSave) TestStatus.WARN else TestStatus.PASS, if (p.powerSave) "توفير الطاقة شغال" else "مقفول")
             val on5 = p.wifiClientConnected && p.wifiClientFreqMhz >= 4900
-            set("concurrency", if (on5 && p.staApConcurrency) TestStatus.WARN else TestStatus.PASS,
+            val freqUnknown = p.wifiClientConnected && p.wifiClientFreqMhz <= 0
+            set("concurrency", if ((on5 || freqUnknown) && p.staApConcurrency) TestStatus.WARN else TestStatus.PASS,
                 when {
                     on5 && p.staApConcurrency -> "الموبايل على واي فاي ${p.wifiClientFreqMhz}MHz، والهوت سبوت هيتجرّ لنفس النطاق"
+                    freqUnknown && p.staApConcurrency -> "الموبايل متصل بواي فاي (النظام مخبّي التردد). افصله عشان الهوت سبوت يختار قناته بحرية"
+                    freqUnknown -> "الموبايل متصل بواي فاي (التردد مخفي)"
                     p.wifiClientConnected -> "الموبايل متصل بواي فاي ${p.wifiClientFreqMhz}MHz"
                     else -> "الموبايل مش متصل بواي فاي (أفضل حالة)"
                 })
