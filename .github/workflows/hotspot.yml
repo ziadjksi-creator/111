@@ -2,6 +2,7 @@ name: Smart Hotspot Pro
 on:
   push:
     branches: [hotspot]
+    paths-ignore: ['windows/**', 'README.md']
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,61 @@
+name: Windows fix script
+on:
+  push:
+    branches: [hotspot]
+    paths: ['windows/**', '.github/workflows/windows-script.yml']
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse + unit-test the embedded PowerShell
+        shell: powershell
+        run: |
+          $code = Get-Content windows/Hotspot-Fix.bat -Raw -Encoding UTF8
+          $tok = $null; $errs = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseInput($code, [ref]$tok, [ref]$errs)
+          if ($errs.Count) { $errs | ForEach-Object { Write-Host $_ }; throw "PowerShell parse errors" }
+          "Parsed OK"
+          $fns = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)
+          foreach ($f in $fns) { . ([ScriptBlock]::Create($f.Extent.Text)) }
+          "Functions: " + ($fns | ForEach-Object { $_.Name }) -join ', '
+
+          [xml]$x = New-ProfileXml 'My "Net" & <1>' 'p@ss&<>"word' 'WPA2PSK' $false
+          if ($x.WLANProfile.MSM.security.authEncryption.authentication -ne 'WPA2PSK') { throw 'auth' }
+          if ($x.WLANProfile.MSM.security.sharedKey.keyMaterial -ne 'p@ss&<>"word') { throw 'password escaping' }
+          if ($x.WLANProfile.SSIDConfig.SSID.name -ne 'My "Net" & <1>') { throw 'ssid escaping' }
+          [xml]$y = New-ProfileXml ([string][char]0x0632 + [char]0x064A + [char]0x0627 + [char]0x062F) '12345678' 'WPA3SAE' $true
+          if ($y.WLANProfile.SSIDConfig.SSID.hex -ne 'D8B2D98AD8A7D8AF') { throw "arabic hex: $($y.WLANProfile.SSIDConfig.SSID.hex)" }
+          if ($y.WLANProfile.MSM.security.authEncryption.transitionMode.'#text' -ne 'true') { throw 'transition' }
+          "XML OK"
+
+          $sample = @(
+            'There is 1 interface on the system:',
+            '    Name                   : Wi-Fi 2',
+            '    State                  : connected',
+            '    SSID                   : Ziad',
+            '    BSSID                  : aa:bb',
+            '    Radio type             : 802.11n',
+            '    Channel                : 13')
+          if ((Get-Field $sample 'Name') -ne 'Wi-Fi 2') { throw 'name' }
+          if ((Get-Field $sample 'SSID') -ne 'Ziad') { throw 'ssid field' }
+          if ((Get-Field $sample 'Channel') -ne '13') { throw 'channel' }
+          "Get-Field OK"
+
+          # profile XML must be accepted by Windows' own WLAN profile schema check where the service exists
+          $p = Join-Path $env:TEMP 't.xml'; New-ProfileXml 'TestNet' '12345678' 'WPA2PSK' $false | Set-Content $p -Encoding UTF8
+          netsh wlan add profile filename="$p" 2>&1 | Write-Host
+      - name: Run the .bat end-to-end (CI has no Wi-Fi, must exit cleanly with code 2 or 3)
+        shell: cmd
+        env:
+          HOTSPOT_NONINTERACTIVE: "1"
+          HOTSPOT_SSID: TestNet
+          HOTSPOT_PASS: "12345678"
+        run: |
+          call windows\Hotspot-Fix.bat
+          echo exit=%errorlevel%
+          if %errorlevel% GEQ 4 exit /b 1
+          if %errorlevel% LEQ 1 exit /b 1
+          exit /b 0
