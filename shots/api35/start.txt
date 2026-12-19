@@ -1,0 +1,7 @@
+Starting: Intent { cmp=app.smarthotspot.pro/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: app.smarthotspot.pro/.MainActivity
+TotalTime: 4759
+WaitTime: 4768
+Complete

@@ -1,0 +1,32 @@
+12-19 08:38:35.956  3340  3340 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 08:38:36.007  3340  3340 D AndroidRuntime: Shutting down VM
+12-19 08:38:36.011  3340  3449 I AndroidRuntime: NOTE: attach of thread 'Binder:3340_1' failed
+12-19 08:38:39.094  1912  2825 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity} from uid 2000
+12-19 08:38:39.793  1912  1941 I ActivityManager: Start proc 3753:app.smarthotspot.pro/u0a146 for activity {app.smarthotspot.pro/app.smarthotspot.pro.MainActivity}
+12-19 08:38:40.720  3753  3753 W RenderThread: type=1400 audit(0.0:28): avc: denied { write } for name="property_service" dev="tmpfs" ino=7855 scontext=u:r:untrusted_app:s0:c146,c256,c512,c768 tcontext=u:object_r:property_socket:s0 tclass=sock_file permissive=0 app=app.smarthotspot.pro
+12-19 08:38:46.311  3753  4088 D ProfileInstaller: Installing profile for app.smarthotspot.pro
+12-19 08:38:47.441  1912  1939 I ActivityTaskManager: Displayed app.smarthotspot.pro/.MainActivity: +4s787ms
+12-19 08:38:48.155  2055  3547 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-19 08:38:48.162  2055  4165 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-19 08:38:48.655  2211  3707 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+12-19 08:38:48.657  2211  4216 I FontLog : Package app.smarthotspot.pro has no metadata [CONTEXT service_id=132 ]
+12-19 08:38:49.062  2211  3707 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://acyIyGWjzYjteAXEMzjbMCnZxP_m-J3Dn78pRdQ2bmARBMp6E1Dk1LBASiE2OquGSkGnib6rynWHS34P3yFehA==@app.smarthotspot.pro/ was not found. Marking affiliation data as stale...
+12-19 08:38:51.663  1912  2196 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-19 08:38:51.664  1912  1940 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
+12-19 08:38:51.664  1912  1940 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 (has extras) } to com.google.android.apps.enterprise.dmagent/.AppUpdateReceiver
+12-19 08:38:51.664  1912  1940 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-19 08:38:51.664  1912  1940 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-19 08:38:51.664  1912  1940 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-19 08:38:51.664  1912  1940 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-19 08:38:51.664  1912  1940 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.smarthotspot.pro flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-19 08:38:57.515  1912  1928 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
+12-19 08:39:03.909  1912  3425 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
+12-19 08:39:09.889  1912  3560 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
+12-19 08:39:15.243  1912  3425 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
+12-19 08:39:20.551  1912  3430 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
+12-19 08:39:21.173  1912  5992 I PackageManager.DexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/app.smarthotspot.pro-Qq3xLOVXiSBezahVBaDAXA==/base.apk pkg=app.smarthotspot.pro isa=x86_64 dexoptFlags=boot_complete,debuggable,public,enable_hidden_api_checks targetFilter=verify oatDir=/data/app/app.smarthotspot.pro-Qq3xLOVXiSBezahVBaDAXA==/oat classLoaderContext=PCL[]
+12-19 08:39:21.174  1762  1762 V installd: DexInv: --- BEGIN '/data/app/app.smarthotspot.pro-Qq3xLOVXiSBezahVBaDAXA==/base.apk' ---
+12-19 08:39:21.209  5993  5993 I dex2oat : /apex/com.android.runtime/bin/dex2oat --input-vdex-fd=-1 --output-vdex-fd=10 --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=verify --debuggable --classpath-dir=/data/app/app.smarthotspot.pro-Qq3xLOVXiSBezahVBaDAXA== --class-loader-context=PCL[] --generate-mini-debug-info --compact-dex-level=none --compilation-reason=boot
+12-19 08:39:23.599  1762  1762 V installd: DexInv: --- END '/data/app/app.smarthotspot.pro-Qq3xLOVXiSBezahVBaDAXA==/base.apk' (success) ---
+12-19 08:39:23.637  1912  5992 I BackgroundDexOptService: Pinning optimized code {app.smarthotspot.pro}
+12-19 08:39:50.763  1912  3426 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000

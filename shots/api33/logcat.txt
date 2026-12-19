@@ -1,0 +1,93 @@
+12-19 08:40:20.892   484   734 I SdkSandboxManager: No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10174, mPackageName='app.smarthotspot.pro'}
+12-19 08:40:20.893   950   950 D MediaPlayerList: Name of package changed: app.smarthotspot.pro
+12-19 08:40:20.965   484  1936 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity} from uid 2000
+12-19 08:40:21.680   484  1927 D CoreBackPreview: Window{dbf3873 u0 Splash Screen app.smarthotspot.pro}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@4b39119, mPriority=0}
+12-19 08:40:21.885   484   518 I ActivityManager: Start proc 3345:app.smarthotspot.pro/u0a174 for next-top-activity {app.smarthotspot.pro/app.smarthotspot.pro.MainActivity}
+12-19 08:40:22.037  3345  3345 W ziparchive: Unable to open '/data/app/~~PiiYe3y9oZ6g75x4-nveIw==/app.smarthotspot.pro-NeXWlNR1XsFAnv4Vkk7K3w==/base.dm': No such file or directory
+12-19 08:40:22.037  3345  3345 W ziparchive: Unable to open '/data/app/~~PiiYe3y9oZ6g75x4-nveIw==/app.smarthotspot.pro-NeXWlNR1XsFAnv4Vkk7K3w==/base.dm': No such file or directory
+12-19 08:40:22.250  3345  3345 D nativeloader: Configuring classloader-namespace for other apk /data/app/~~PiiYe3y9oZ6g75x4-nveIw==/app.smarthotspot.pro-NeXWlNR1XsFAnv4Vkk7K3w==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~PiiYe3y9oZ6g75x4-nveIw==/app.smarthotspot.pro-NeXWlNR1XsFAnv4Vkk7K3w==/lib/x86_64:/data/app/~~PiiYe3y9oZ6g75x4-nveIw==/app.smarthotspot.pro-NeXWlNR1XsFAnv4Vkk7K3w==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/app.smarthotspot.pro
+12-19 08:40:22.271  3345  3345 V GraphicsEnvironment: ANGLE Developer option for 'app.smarthotspot.pro' set to: 'default'
+12-19 08:40:22.275  3345  3345 V GraphicsEnvironment: ANGLE GameManagerService for app.smarthotspot.pro: false
+12-19 08:40:22.339   950   950 D MediaPlayerList: Name of package changed: app.smarthotspot.pro
+12-19 08:40:22.672   484  1617 W BackupTransportManager: Package app.smarthotspot.pro enabled setting: 0
+12-19 08:40:22.998   484  1937 D CoreBackPreview: Window{f9911ab u0 app.smarthotspot.pro/app.smarthotspot.pro.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@27b33a1, mPriority=0}
+12-19 08:40:23.263   484   503 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{17e402f com.google.android.as/10117} BLOCKED
+12-19 08:40:25.709   484   506 W ziparchive: Unable to open '/data/app/~~PiiYe3y9oZ6g75x4-nveIw==/app.smarthotspot.pro-NeXWlNR1XsFAnv4Vkk7K3w==/base.dm': No such file or directory
+12-19 08:40:25.748   484   506 I ActivityTaskManager: Displayed app.smarthotspot.pro/.MainActivity: +4s725ms
+12-19 08:40:25.759   484  1934 D CoreBackPreview: Window{dbf3873 u0 Splash Screen app.smarthotspot.pro EXITING}: Setting back callback null
+12-19 08:40:25.773   484  1971 W InputManager-JNI: Input channel object 'dbf3873 Splash Screen app.smarthotspot.pro (client)' was disposed without first being removed with the input manager!
+12-19 08:40:26.142  1475  1475 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=app.smarthotspot.pro fieldId=-1 fieldName=null extras=null}, false)
+12-19 08:40:27.799   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{6bfa8b9 com.google.android.gm/10144} BLOCKED
+12-19 08:40:27.800   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{d1964fe com.google.android.partnersetup/10103} BLOCKED
+12-19 08:40:27.800   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{b09945f com.google.android.cellbroadcastreceiver/10164} BLOCKED
+12-19 08:40:28.966  3345  3722 D ProfileInstaller: Installing profile for app.smarthotspot.pro
+12-19 08:40:29.737  1576  1576 I AiAiEcho: EchoSearch: AppFetcherImpl is initialized with [19] apps [time=9, reason=app.smarthotspot.pro is added]
+12-19 08:40:32.251  1225  3164 I BlockstoreStorage: Clearing Blockstore Data for package app.smarthotspot.pro [CONTEXT service_id=258 ]
+12-19 08:40:32.418  1049  2484 I FontLog : Package app.smarthotspot.pro has no metadata [CONTEXT service_id=132 ]
+12-19 08:40:38.260   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{591814e com.google.android.googlequicksearchbox/10119} BLOCKED
+12-19 08:40:38.260   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{4ae026f com.android.camera2/10141} BLOCKED
+12-19 08:40:38.260   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{3af0b7c com.google.android.apps.docs/10123} BLOCKED
+12-19 08:40:38.260   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{7fa1073 com.google.android.calendar/10122} BLOCKED
+12-19 08:40:38.260   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{4efdc05 com.google.android.settings.intelligence/10107} BLOCKED
+12-19 08:40:38.260   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{8645a com.android.remoteprovisioner/10150} BLOCKED
+12-19 08:40:38.730   484   749 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
+12-19 08:40:41.410   484  1933 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{474905 com.google.android.gm/10144} BLOCKED
+12-19 08:40:44.633   484  1931 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
+12-19 08:40:46.626   484   564 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{20148c com.google.android.settings.intelligence/10107} BLOCKED
+12-19 08:40:46.664   484   564 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{b17b8bc com.google.android.settings.intelligence/10107} BLOCKED
+12-19 08:40:48.365   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{c08b3dc com.google.android.youtube/10139} BLOCKED
+12-19 08:40:48.365   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{ea9cce5 com.google.android.googlequicksearchbox/10119} BLOCKED
+12-19 08:40:48.365   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{8d833ba com.google.android.apps.messaging/10112} BLOCKED
+12-19 08:40:48.365   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{face26b com.google.android.gm/10144} BLOCKED
+12-19 08:40:48.365   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{35b31c8 com.google.android.setupwizard/10114} BLOCKED
+12-19 08:40:48.365   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{fe2545d com.google.android.apps.maps/10140} BLOCKED
+12-19 08:40:48.365   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{faf5261 com.google.android.apps.photos/10138} BLOCKED
+12-19 08:40:48.365   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{5ebd03a com.google.android.projection.gearhead/10108} BLOCKED
+12-19 08:40:49.577   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{5c04d93 com.google.android.gm/10144} BLOCKED
+12-19 08:40:50.505   484  1277 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
+12-19 08:40:51.300  4395  4395 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:40:51.763  5109  5109 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:40:53.398   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{8c45319 com.google.android.googlequicksearchbox/10119} BLOCKED
+12-19 08:40:56.415   484   563 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
+12-19 08:41:02.261   484  1043 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
+12-19 08:41:07.239   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{99a403 com.google.android.as/10117} BLOCKED
+12-19 08:41:08.262   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{a83a641 com.google.android.as/10117} BLOCKED
+12-19 08:41:09.544  5387  5387 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:10.060   484  1924 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{705e1b9 com.google.android.settings.intelligence/10107} BLOCKED
+12-19 08:41:12.433  5603  5603 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:14.469  5636  5636 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:16.091  5676  5676 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:17.279  5701  5701 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:18.150  5730  5730 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:18.830  5749  5749 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:19.381  5775  5775 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:19.783  5792  5792 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:19.947  5809  5809 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:20.178  5831  5831 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:20.353  5852  5852 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:20.437  5870  5870 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:20.555  5887  5887 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:20.665  5915  5915 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:20.736  5932  5932 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:20.853  5949  5949 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:20.925   484   541 I AppsFilter: interaction: PackageSetting{c291e0e app.smarthotspot.pro/10174} -> PackageSetting{18f93a3 com.google.android.apps.messaging/10112} BLOCKED
+12-19 08:41:21.297  5967  5967 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:21.531  5998  5998 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:21.804  6048  6048 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:21.934  6083  6083 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:22.038  6102  6102 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:22.108  6123  6123 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:22.193  6141  6141 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:22.257  6159  6159 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:22.339  6176  6176 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:22.429  6193  6193 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:22.480  6210  6210 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:22.530  6227  6227 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:22.594  6244  6244 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:22.667  6263  6263 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:23.141  6282  6282 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:23.206  6299  6299 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:23.263  6316  6316 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:23.350  6333  6333 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:23.407  6350  6350 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 08:41:33.576   484   503 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.smarthotspot.pro/.MainActivity (has extras)} from uid 2000
