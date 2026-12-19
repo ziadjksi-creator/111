@@ -19,7 +19,12 @@ import app.smarthotspot.pro.data.EventEntity
 import app.smarthotspot.pro.data.ScanEntity
 import app.smarthotspot.pro.engine.CompatibilityEngine
 import app.smarthotspot.pro.engine.FixAction
+import app.smarthotspot.pro.engine.PathAnalyzer
+import app.smarthotspot.pro.engine.PathResult
+import app.smarthotspot.pro.engine.PathVerdict
 import app.smarthotspot.pro.engine.PhoneFacts
+import app.smarthotspot.pro.core.PathProbe
+import app.smarthotspot.pro.core.PathProgress
 import app.smarthotspot.pro.engine.Report
 import app.smarthotspot.pro.engine.Severity
 import app.smarthotspot.pro.engine.Symptom
@@ -64,6 +69,10 @@ data class UiState(
     val testing: Boolean = false,
     val plan: List<PlanStep> = emptyList(),
     val loh: LohState = LohState.Idle,
+    val pathRunning: Boolean = false,
+    val pathProgress: PathProgress? = null,
+    val pathResult: PathResult? = null,
+    val pathVerdict: PathVerdict? = null,
     val update: UpdateInfo? = null,
     val updateChecked: Boolean = false,
     val toast: String? = null,
@@ -332,6 +341,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val found = Probes.scanSubnet(gw) { p -> _s.update { it.copy(scanProgress = p) } }
             _s.update { it.copy(scanning = false, devices = found) }
             log("devices", "بحث عن الأجهزة", "${found.size} جهاز: ${found.joinToString()}", true)
+        }
+    }
+
+    // ---------------- Path test (does the laptop's traffic reach the phone?) ----------------
+    fun startPathTest(seconds: Int = 45) {
+        if (_s.value.pathRunning) return
+        val ap = _s.value.hotspot.apIface?.name
+        if (_s.value.hotspot.gateway == null) { toast("شغّل الهوت سبوت الأول"); return }
+        viewModelScope.launch {
+            _s.update { it.copy(pathRunning = true, pathResult = null, pathVerdict = null, pathProgress = null) }
+            val r = PathProbe.run(ap, seconds) { p -> _s.update { it.copy(pathProgress = p) } }
+            val v = PathAnalyzer.analyze(r)
+            _s.update { it.copy(pathRunning = false, pathResult = r, pathVerdict = v) }
+            log("path", v.title, "rx=${r.rxPackets} tx=${r.txPackets} remotes=${r.remotes.joinToString()}", v.severity != Severity.HIGH)
         }
     }
 

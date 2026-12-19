@@ -62,6 +62,30 @@ fun LaptopScreen(s: UiState, vm: MainViewModel) {
             }
         }
         item {
+            GlassCard(accent = Accent2) {
+                SectionTitle("اختبار مسار الهوت سبوت", "بيحدد الرسايل بتوصل من اللابتوب للموبايل ولا لأ، من غير نت")
+                val gw = s.hotspot.gateway
+                Text(
+                    "شغّل الاختبار، وبعدها من اللابتوب افتح المتصفح على " + (if (gw != null) "http://$gw:8088" else "http://عنوان-البوابة:8088") +
+                        " وشغّل ping للبوابة. التطبيق هيقولك الحزم وصلت ولا لأ، وهل الموبايل بيرد.",
+                    color = Ink, fontSize = 13.sp,
+                )
+                Button(onClick = { vm.startPathTest() }, enabled = !s.pathRunning, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (s.pathRunning) "الاختبار شغال…" else "ابدأ اختبار المسار (45 ثانية)")
+                }
+                s.pathProgress?.let { p ->
+                    if (s.pathRunning) Text("باقي ${p.secondsLeft} ث  |  داخل ${p.rx}  خارج ${p.tx}  |  وصل: ${p.remotes.ifEmpty { listOf("—") }.joinToString()}", color = Accent2, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                }
+                s.pathVerdict?.let { v ->
+                    val col = when (v.severity) { app.smarthotspot.pro.engine.Severity.HIGH -> Bad; app.smarthotspot.pro.engine.Severity.MEDIUM -> Warn; else -> Good }
+                    Text(v.title, color = col, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(v.cause, color = Ink, fontSize = 13.sp)
+                    v.fix.forEach { Text("•  $it", color = Ink, fontSize = 12.sp) }
+                    s.pathResult?.let { r -> Text("الواجهة ${r.iface ?: "؟"}  |  داخل ${r.rxPackets}  خارج ${r.txPackets}  إسقاط ${r.rxDropped}/${r.txDropped}", color = Dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace) }
+                }
+            }
+        }
+        item {
             GlassCard(accent = Accent) {
                 SectionTitle("الاختبار التجريبي (A/B)", "شبكة مؤقتة بإعدادات أندرويد الافتراضية ومن غير إنترنت")
                 Text(
